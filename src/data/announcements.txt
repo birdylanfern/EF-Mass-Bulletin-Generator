@@ -1,0 +1,29 @@
+# ============================================================
+#  DEFAULT ANNOUNCEMENTS  (Page 2 of the bulletin)
+#
+#  HOW TO EDIT
+#  - Each announcement starts with a line beginning "## " = the TITLE.
+#  - Every line underneath it (until the next "## ") is the DETAILS.
+#  - Blank lines between announcements are ignored.
+#  - Lines starting with a single "#" (like these) are comments.
+#  - @telegram handles and emails become links automatically.
+#  - Page 2 fits about 4 announcements / 800 characters in total.
+#
+#  After saving, restart the dev server or redeploy (push to GitHub).
+# ============================================================
+
+## Weekly Post-Mass fellowship (Around 4pm)
+A group of young adults regularly meet at Star Kitchen Coffeeshop, just across Queen Street. If you're new to Mass or seeking community, feel free to say hi or reach out on Telegram:
+Zachary @zackteo, Alvin @alvintingalot, Timothy @timrichardtan, Petrina @dearpetrina or Angeline @AngelineMT
+
+## First time at the Extraordinary Form Mass?
+If it's your first time to Mass and you would like to have a guide in the future or for a friend, feel free to contact us on Telegram:
+Zachary @zackteo, Alvin @alvintingalot, Timothy @timrichardtan, Petrina @dearpetrina or Angeline @AngelineMT
+Alternatively, you may drop us an email at SingaporeEFministries@gmail.com
+
+## Volunteering Opportunities - Welcome Desk, Rosary, Guides, Photography
+Interested parties may contact us on Telegram.
+Rosary: Nathaniel @goodmorningnathaniel
+Befrienders (Guides) & Welcome Desk: Timothy @timrichardtan
+Photography: Zachary @zackteo
+Alternatively, you may approach us at the welcome desk or drop us an email at SingaporeEFministries@gmail.com
