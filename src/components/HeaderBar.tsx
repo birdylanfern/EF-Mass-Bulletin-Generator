@@ -1,11 +1,14 @@
 import React from 'react';
-import { Download, Layout, Eye, Edit3, ZoomIn, ZoomOut, Check, BookOpen } from 'lucide-react';
+import { Download, Layout, Eye, Edit3, ZoomIn, ZoomOut, Check, BookOpen, Sun, Moon } from 'lucide-react';
+import { ThemeMode } from '../utils/themeStorage';
 
 interface HeaderBarProps {
   viewMode: 'split' | 'preview' | 'form';
   onViewModeChange: (mode: 'split' | 'preview' | 'form') => void;
   zoom: number;
   onZoomChange: (newZoom: number) => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onDownloadEBulletin: () => void;
   onDownloadBooklet: () => void;
   isDownloading: boolean;
@@ -22,6 +25,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   onViewModeChange,
   zoom,
   onZoomChange,
+  theme,
+  onToggleTheme,
   onDownloadEBulletin,
   onDownloadBooklet,
   isDownloading,
@@ -33,11 +38,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   sundayTitle,
 }) => {
   return (
-    <header className="bg-stone-900 text-stone-100 border-b border-stone-800 sticky top-0 z-30 shadow-md">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <header className="shrink-0 bg-stone-900 dark:bg-stone-950 text-stone-100 border-b border-stone-800 dark:border-stone-800/90 sticky top-0 z-30 shadow-md">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
         {/* Left: Branding & Current Selection */}
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-white p-0.5 border border-stone-400 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+        <div className="flex items-center gap-2.5 sm:gap-3 flex-1 md:flex-initial min-w-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white p-0.5 border border-stone-400 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
             <img
               src={`${import.meta.env.BASE_URL}assets/crest-highres.png`}
               alt="Coat of Arms"
@@ -49,7 +54,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
               <h1 className="text-sm font-semibold tracking-wide text-white truncate font-serif">
                 Singapore EF Bulletin Generator
               </h1>
-              <span className="hidden sm:inline-flex px-1.5 py-0.5 text-[9.5px] uppercase font-bold tracking-wider rounded bg-stone-800 text-stone-300 border border-stone-700">
+              <span className="hidden sm:inline-flex px-1.5 py-0.5 text-[9.5px] uppercase font-bold tracking-wider rounded bg-stone-800 text-stone-300 border border-stone-700 shrink-0">
                 E-Bulletin &amp; Booklet
               </span>
             </div>
@@ -60,7 +65,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
 
         {/* Center: View Mode Switcher */}
-        <div className="hidden md:flex items-center bg-stone-800/80 p-1 rounded-lg border border-stone-700/60 text-xs font-medium">
+        <div className="hidden md:flex items-center bg-stone-800/80 p-1 rounded-lg border border-stone-700/60 text-xs font-medium shrink-0">
           <button
             onClick={() => onViewModeChange('split')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${
@@ -98,8 +103,19 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </button>
         </div>
 
-        {/* Right: Zoom & Export Actions */}
-        <div className="flex items-center gap-2">
+        {/* Right: Theme Toggle, Zoom & Export Actions */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Theme Toggle */}
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="p-2 rounded-lg bg-stone-800/80 hover:bg-stone-700/80 text-amber-300 hover:text-amber-200 border border-stone-700/60 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-500/70"
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+
           {/* Zoom controls for preview */}
           {viewMode !== 'form' && (
             <div className="hidden sm:flex items-center bg-stone-800/80 rounded-lg border border-stone-700/60 p-0.5 text-xs text-stone-300 mr-1">

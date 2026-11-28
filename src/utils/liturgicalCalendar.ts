@@ -1,8 +1,9 @@
-import { CalendarDay, LiturgicalClass, MassSettings, MeditationData, BulletinData, GeneralInfo } from '../types/bulletin';
+import { CalendarDay, LiturgicalClass, MassSettings, MeditationData, BulletinData } from '../types/bulletin';
 import { SINGAPORE_SPECIFIC_FEASTS } from '../data/singaporeFeasts';
 import { ROMAN_SANCTORAL_1962 } from '../data/romanSanctoral1962';
 import { CAMPION_MISSAL_PROPERS, COMMON_KYRIALES, COMMON_CREDOS } from '../data/missalPropers';
 import { MEDITATIONS } from '../data/meditationsData';
+import { DEFAULT_GENERAL_INFO } from '../data/generalInfo';
 import announcementsRaw from '../data/announcements.txt?raw';
 
 // Gauss / Butcher's Gregorian Computus algorithm
@@ -581,17 +582,7 @@ function parseAnnouncements(raw: string) {
 
 export const DEFAULT_ANNOUNCEMENTS = parseAnnouncements(announcementsRaw);
 
-export const DEFAULT_GENERAL_INFO: GeneralInfo = {
-  venueName: 'Church of St. Joseph',
-  venueStreet: 'Victoria Street',
-  massTiming: '2:00 pm',
-  rosaryTiming: '1:30 pm',
-  confessionsTiming: '1:30 pm',
-  priests: 'Father Augustine Tay, Father Ferdinand Purnomo, O.C.D.',
-  footerNotice: 'All are welcome to write their Mass intentions at the Welcome Desk.',
-  linkTreeUrl: 'https://linktr.ee/efmasscommunitysingapore',
-  email: 'SingaporeEFministries@gmail.com',
-};
+export { DEFAULT_GENERAL_INFO };
 
 // Generates the complete bulletin data model for any selected Sunday
 export function generateBulletinForSunday(sundayDate: Date): BulletinData {

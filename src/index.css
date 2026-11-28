@@ -1,6 +1,12 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
+  html, body {
+    overflow-x: clip;
+  }
+
   body {
     font-family: 'EB Garamond', Georgia, serif;
     background-color: #f5f5f4;
@@ -8,6 +14,50 @@
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  .dark body {
+    background-color: #141312;
+    color: #e7e5e4;
+  }
+}
+
+/* Thin, unobtrusive scrollbars with stable gutter on desktop split-view panes */
+@media (min-width: 1024px) {
+  .split-scroll-pane {
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(120, 113, 108, 0.5) transparent;
+  }
+
+  .dark .split-scroll-pane {
+    scrollbar-color: rgba(168, 162, 158, 0.35) transparent;
+  }
+
+  .split-scroll-pane::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  .split-scroll-pane::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .split-scroll-pane::-webkit-scrollbar-thumb {
+    background-color: rgba(120, 113, 108, 0.45);
+    border-radius: 9999px;
+  }
+
+  .split-scroll-pane::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(120, 113, 108, 0.7);
+  }
+
+  .dark .split-scroll-pane::-webkit-scrollbar-thumb {
+    background-color: rgba(168, 162, 158, 0.32);
+  }
+
+  .dark .split-scroll-pane::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(168, 162, 158, 0.58);
   }
 }
 
@@ -20,7 +70,8 @@
 
   html, body {
     width: 148mm !important;
-    height: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
     background: white !important;
@@ -36,7 +87,11 @@
     display: none !important;
   }
 
-  #main-viewport {
+  #app-shell,
+  #main-viewport,
+  [data-scroll-pane="preview"] {
+    height: auto !important;
+    max-height: none !important;
     padding: 0 !important;
     margin: 0 !important;
     background: white !important;

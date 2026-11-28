@@ -9,11 +9,25 @@
     <meta property="og:description" content="Automated Traditional Latin Mass bulletin generator with Singapore liturgical calendar calculation, Campion Missal propers, Divine Intimacy meditations, and PDF export." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('ef-bulletin-theme');
+          if (stored === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cardo:ital,wght@0,400;0,700;1,400&family=Cinzel:wght@500;600;700;800&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600;1,700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700;1,800&display=swap" rel="stylesheet" crossorigin="anonymous">
   </head>
-  <body class="bg-stone-100 text-stone-900 antialiased selection:bg-amber-800 selection:text-white">
+  <body class="bg-stone-100 dark:bg-[#141312] text-stone-900 dark:text-stone-100 antialiased selection:bg-amber-800 selection:text-white">
     <div id="root"></div>
     <script>
   window.addEventListener('error', function (e) {
@@ -25,4 +39,3 @@
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-
