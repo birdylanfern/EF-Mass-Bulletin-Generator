@@ -3,6 +3,7 @@ import { SINGAPORE_SPECIFIC_FEASTS } from '../data/singaporeFeasts';
 import { ROMAN_SANCTORAL_1962 } from '../data/romanSanctoral1962';
 import { CAMPION_MISSAL_PROPERS, COMMON_KYRIALES, COMMON_CREDOS } from '../data/missalPropers';
 import { MEDITATIONS } from '../data/meditationsData';
+import announcementsRaw from '../data/announcements.txt?raw';
 
 // Gauss / Butcher's Gregorian Computus algorithm
 export function getEasterSunday(year: number): Date {
@@ -550,27 +551,35 @@ export function getUpcomingSunday(referenceDate: Date = new Date()): Date {
   return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 }
 
-// Default Announcements according to user brief
-export const DEFAULT_ANNOUNCEMENTS = [
-  {
-    id: 'announcement-1',
-    title: 'Weekly Post-Mass fellowship (Around 4pm)',
-    content: "A group of young adults regularly meet at Star Kitchen Coffeeshop, just across Queen Street. If you're new to Mass or seeking community, feel free to say hi or reach out on Telegram:\nZachary @zackteo, Alvin @alvintingalot, Timothy @timrichardtan, Petrina @dearpetrina or Angeline @AngelineMT",
-    isCustom: false,
-  },
-  {
-    id: 'announcement-2',
-    title: 'First time at the Extraordinary Form Mass?',
-    content: "If it's your first time to Mass and you would like to have a guide in the future or for a friend, feel free to contact us on Telegram:\nZachary @zackteo, Alvin @alvintingalot, Timothy @timrichardtan, Petrina @dearpetrina or Angeline @AngelineMT\nAlternatively, you may drop us an email at SingaporeEFministries@gmail.com",
-    isCustom: false,
-  },
-  {
-    id: 'announcement-3',
-    title: 'Volunteering Opportunities - Welcome Desk, Rosary, Guides, Photography',
-    content: "Interested parties may contact us on Telegram.\nRosary: Nathaniel @goodmorningnathaniel\nBefrienders (Guides) & Welcome Desk: Timothy @timrichardtan\nPhotography: Zachary @zackteo\nAlternatively, you may approach us at the welcome desk or drop us an email at SingaporeEFministries@gmail.com",
-    isCustom: false,
-  },
-];
+// Default Announcements are edited in src/data/announcements.txt (no code needed).
+function parseAnnouncements(raw: string) {
+  const items: { id: string; title: string; content: string; isCustom: boolean }[] = [];
+  let current: { title: string; lines: string[] } | null = null;
+  const flush = () => {
+    if (current && current.title) {
+      items.push({
+        id: `announcement-${items.length + 1}`,
+        title: current.title,
+        content: current.lines.join('\n').trim(),
+        isCustom: false,
+      });
+    }
+  };
+  for (const line of raw.replace(/\r/g, '').split('\n')) {
+    if (line.startsWith('## ')) {
+      flush();
+      current = { title: line.slice(3).trim(), lines: [] };
+    } else if (line.startsWith('#')) {
+      continue; // comment
+    } else if (current) {
+      current.lines.push(line);
+    }
+  }
+  flush();
+  return items;
+}
+
+export const DEFAULT_ANNOUNCEMENTS = parseAnnouncements(announcementsRaw);
 
 export const DEFAULT_GENERAL_INFO: GeneralInfo = {
   venueName: 'Church of St. Joseph',
