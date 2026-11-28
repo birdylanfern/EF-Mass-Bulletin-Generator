@@ -9,7 +9,17 @@ import {
   AlignJustify,
   Type,
   Palette,
+  Link,
+  Unlink,
+  Check,
+  X,
 } from 'lucide-react';
+import {
+  applyBulletinLinkAttributes,
+  escapeHtml,
+  normalizeLinkUrl,
+} from '../../utils/hyperlink';
+import { BULLETIN_COMMIT_EVENT } from './previewShared';
 
 // Finds the enclosing contentEditable host element inside #bulletin-document, or null if non-editable
 export function findEditableHost(node: Node | null, docEl: HTMLElement): HTMLElement | null {
@@ -28,6 +38,21 @@ export function findEditableHost(node: Node | null, docEl: HTMLElement): HTMLEle
   return null;
 }
 
+export function findEnclosingAnchor(
+  node: Node | null,
+  hostEl: HTMLElement
+): HTMLAnchorElement | null {
+  if (!node) return null;
+  let el: Node | null = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+  while (el && el !== hostEl) {
+    if (el.nodeType === Node.ELEMENT_NODE && (el as HTMLElement).tagName === 'A') {
+      return el as HTMLAnchorElement;
+    }
+    el = el.parentElement;
+  }
+  return null;
+}
+
 export interface ToolbarPositionState {
   top: number;
   left: number;
@@ -39,9 +64,19 @@ export interface ToolbarPositionState {
 
 export interface FloatingToolbarControls {
   toolbarRef: React.RefObject<HTMLDivElement | null>;
+  linkInputRef: React.RefObject<HTMLInputElement | null>;
   toolbarState: ToolbarPositionState;
   selectedFont: string;
   selectedSize: string;
+  isSelectionInLink: boolean;
+  isLinkEditorOpen: boolean;
+  linkUrlInput: string;
+  linkError: string | null;
+  setLinkUrlInput: (val: string) => void;
+  openLinkEditor: () => void;
+  closeLinkEditor: () => void;
+  applyLink: (rawUrl: string) => void;
+  removeLink: () => void;
   execFormat: (cmd: string, val?: string) => void;
   applyFontFamily: (fontFamily: string) => void;
   applyFontSize: (sizeStr: string) => void;
@@ -60,15 +95,23 @@ export function useFloatingToolbar(viewMode: 'split' | 'preview' | 'form' = 'spl
   });
 
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const linkInputRef = useRef<HTMLInputElement>(null);
   const lastTargetRef = useRef<HTMLElement | null>(null);
   const lastRangeRef = useRef<Range | null>(null);
 
   const [selectedFont, setSelectedFont] = useState<string>("'EB Garamond', Georgia, serif");
   const [selectedSize, setSelectedSize] = useState<string>('14px');
+  const [isSelectionInLink, setIsSelectionInLink] = useState(false);
+  const [isLinkEditorOpen, setIsLinkEditorOpen] = useState(false);
+  const [linkUrlInput, setLinkUrlInput] = useState('');
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   const hideToolbar = useCallback(() => {
     lastTargetRef.current = null;
     lastRangeRef.current = null;
+    setIsSelectionInLink(false);
+    setIsLinkEditorOpen(false);
+    setLinkError(null);
     setToolbarState((prev) => (prev.isFloating ? { ...prev, isFloating: false } : prev));
   }, []);
 
@@ -213,6 +256,13 @@ export function useFloatingToolbar(viewMode: 'split' | 'preview' | 'form' = 'spl
       lastRangeRef.current = foundRange.cloneRange();
     }
 
+    const activeRange = foundRange || lastRangeRef.current;
+    const anchorInRange = activeRange
+      ? findEnclosingAnchor(activeRange.startContainer, foundTargetEl) ||
+        findEnclosingAnchor(activeRange.endContainer, foundTargetEl)
+      : null;
+    setIsSelectionInLink(Boolean(anchorInRange));
+
     const toolbarWidth = toolbarRef.current?.offsetWidth || 560;
     const toolbarHeight = toolbarRef.current?.offsetHeight || 44;
     const viewportWidth = window.innerWidth;
@@ -333,11 +383,152 @@ export function useFloatingToolbar(viewMode: 'split' | 'preview' | 'form' = 'spl
 
   // Command handlers that prevent losing focus in the preview contentEditable element
   const restoreSavedRange = () => {
+    const target = lastTargetRef.current;
+    if (target && target.isConnected && document.activeElement !== target) {
+      target.focus({ preventScroll: true });
+    }
     if (lastRangeRef.current) {
       const sel = window.getSelection();
       sel?.removeAllRanges();
       sel?.addRange(lastRangeRef.current);
     }
+  };
+
+  const getActiveAnchorFromSavedRange = (): HTMLAnchorElement | null => {
+    const target = lastTargetRef.current;
+    const range = lastRangeRef.current;
+    if (!target || !range) return null;
+    const direct =
+      findEnclosingAnchor(range.startContainer, target) ||
+      findEnclosingAnchor(range.endContainer, target);
+    if (direct) return direct;
+    if (!range.collapsed) {
+      const anchors = Array.from(target.querySelectorAll<HTMLAnchorElement>('a[href]'));
+      for (const a of anchors) {
+        try {
+          if (range.intersectsNode(a)) return a;
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return null;
+  };
+
+  const notifyTargetCommitted = (target: HTMLElement | null) => {
+    if (!target) return;
+    target.dispatchEvent(new CustomEvent(BULLETIN_COMMIT_EVENT));
+  };
+
+  const openLinkEditor = () => {
+    if (!toolbarState.isFloating || !lastTargetRef.current) return;
+    const existingAnchor = getActiveAnchorFromSavedRange();
+    setLinkUrlInput(existingAnchor?.getAttribute('href') || '');
+    setLinkError(null);
+    setIsLinkEditorOpen(true);
+    window.requestAnimationFrame(() => {
+      linkInputRef.current?.focus();
+      linkInputRef.current?.select();
+    });
+  };
+
+  const closeLinkEditor = () => {
+    setIsLinkEditorOpen(false);
+    setLinkError(null);
+    restoreSavedRange();
+    setTimeout(updateToolbar, 30);
+  };
+
+  const applyLink = (rawUrl: string) => {
+    const normalized = normalizeLinkUrl(rawUrl);
+    if (!normalized) {
+      setLinkError('Enter https://, http://, www., mailto:, email, or @handle');
+      return;
+    }
+
+    const target = lastTargetRef.current;
+    if (!target) return;
+
+    restoreSavedRange();
+    const sel = window.getSelection();
+    const existingAnchor = getActiveAnchorFromSavedRange();
+
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (range.collapsed && existingAnchor && target.contains(existingAnchor)) {
+        const nextRange = document.createRange();
+        nextRange.selectNodeContents(existingAnchor);
+        sel.removeAllRanges();
+        sel.addRange(nextRange);
+        document.execCommand('createLink', false, normalized);
+      } else if (range.collapsed) {
+        const label = rawUrl.trim();
+        const safeHref = escapeHtml(normalized);
+        const safeLabel = escapeHtml(label);
+        document.execCommand(
+          'insertHTML',
+          false,
+          `<a href="${safeHref}" target="_blank" rel="noopener noreferrer" title="${safeHref}">${safeLabel}</a>`
+        );
+      } else {
+        document.execCommand('createLink', false, normalized);
+      }
+    }
+
+    // Ensure target="_blank", rel="noopener noreferrer", title, and standard bulletin link styling on created/updated anchors
+    const updatedSel = window.getSelection();
+    const currentRange = updatedSel && updatedSel.rangeCount > 0 ? updatedSel.getRangeAt(0) : null;
+    const anchors = Array.from(target.querySelectorAll<HTMLAnchorElement>('a[href]'));
+    for (const anchor of anchors) {
+      const hrefAttr = anchor.getAttribute('href') || '';
+      const intersects = currentRange
+        ? (() => {
+            try {
+              return currentRange.intersectsNode(anchor);
+            } catch {
+              return false;
+            }
+          })()
+        : false;
+      if (hrefAttr === normalized || intersects || anchor === existingAnchor) {
+        const validHref = normalizeLinkUrl(hrefAttr) || normalized;
+        applyBulletinLinkAttributes(anchor, validHref);
+      }
+    }
+
+    if (currentRange) {
+      lastRangeRef.current = currentRange.cloneRange();
+    }
+    setIsLinkEditorOpen(false);
+    setLinkError(null);
+    notifyTargetCommitted(target);
+    setTimeout(updateToolbar, 30);
+  };
+
+  const removeLink = () => {
+    const target = lastTargetRef.current;
+    if (!target) return;
+    restoreSavedRange();
+    const sel = window.getSelection();
+    const existingAnchor = getActiveAnchorFromSavedRange();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (range.collapsed && existingAnchor && target.contains(existingAnchor)) {
+        const nextRange = document.createRange();
+        nextRange.selectNodeContents(existingAnchor);
+        sel.removeAllRanges();
+        sel.addRange(nextRange);
+      }
+    }
+    document.execCommand('unlink');
+    const updatedSel = window.getSelection();
+    if (updatedSel && updatedSel.rangeCount > 0) {
+      lastRangeRef.current = updatedSel.getRangeAt(0).cloneRange();
+    }
+    setIsLinkEditorOpen(false);
+    setLinkError(null);
+    notifyTargetCommitted(target);
+    setTimeout(updateToolbar, 30);
   };
 
   const execFormat = (cmd: string, val: string | undefined = undefined) => {
@@ -402,9 +593,19 @@ export function useFloatingToolbar(viewMode: 'split' | 'preview' | 'form' = 'spl
 
   return {
     toolbarRef,
+    linkInputRef,
     toolbarState,
     selectedFont,
     selectedSize,
+    isSelectionInLink,
+    isLinkEditorOpen,
+    linkUrlInput,
+    linkError,
+    setLinkUrlInput,
+    openLinkEditor,
+    closeLinkEditor,
+    applyLink,
+    removeLink,
     execFormat,
     applyFontFamily,
     applyFontSize,
@@ -421,6 +622,10 @@ const ToolbarActions: React.FC<ToolbarActionsProps> = ({ controls }) => {
   const {
     selectedFont,
     selectedSize,
+    isSelectionInLink,
+    isLinkEditorOpen,
+    openLinkEditor,
+    removeLink,
     execFormat,
     applyFontFamily,
     applyFontSize,
@@ -532,6 +737,38 @@ const ToolbarActions: React.FC<ToolbarActionsProps> = ({ controls }) => {
         </button>
       </div>
 
+      {/* Hyperlink Controls (Add/Edit & Remove) */}
+      <div className="flex items-center bg-stone-800 rounded-md border border-stone-700 p-0.5">
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+          }}
+          onClick={openLinkEditor}
+          aria-label="Add or edit link"
+          title={isSelectionInLink ? 'Edit link' : 'Add link'}
+          className={`p-1 rounded transition-colors ${
+            isLinkEditorOpen || isSelectionInLink
+              ? 'bg-amber-700/80 text-amber-200'
+              : 'hover:bg-stone-700 text-stone-200'
+          }`}
+        >
+          <Link className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onMouseDown={(e) => {
+            e.preventDefault();
+            removeLink();
+          }}
+          aria-label="Remove link"
+          title="Remove link"
+          className="p-1 hover:bg-stone-700 rounded text-stone-300 hover:text-white transition-colors"
+        >
+          <Unlink className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
       {/* Alignment */}
       <div className="hidden sm:flex items-center bg-stone-800 rounded-md border border-stone-700 p-0.5">
         <button
@@ -617,7 +854,17 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
   controls,
   viewMode = 'split',
 }) => {
-  const { toolbarRef, toolbarState } = controls;
+  const {
+    toolbarRef,
+    linkInputRef,
+    toolbarState,
+    isLinkEditorOpen,
+    linkUrlInput,
+    linkError,
+    setLinkUrlInput,
+    closeLinkEditor,
+    applyLink,
+  } = controls;
 
   return (
     <>
@@ -639,6 +886,60 @@ export const FloatingToolbar: React.FC<FloatingToolbarProps> = ({
           </div>
 
           <ToolbarActions controls={controls} />
+
+          {/* Inline Link URL Input Bar */}
+          {isLinkEditorOpen && (
+            <div className="w-full pt-1.5 mt-0.5 border-t border-stone-700/80 flex flex-col gap-1">
+              <div className="flex items-center gap-1.5">
+                <Link className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <input
+                  ref={linkInputRef}
+                  type="text"
+                  value={linkUrlInput}
+                  onChange={(e) => setLinkUrlInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      applyLink(linkUrlInput);
+                    } else if (e.key === 'Escape') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      closeLinkEditor();
+                    }
+                  }}
+                  placeholder="https://..., www., email@..., or @handle"
+                  aria-label="Link URL"
+                  className="flex-1 min-w-0 px-2 py-1 rounded bg-stone-800 border border-stone-600 text-xs text-white placeholder:text-stone-400 focus:outline-none focus:ring-1 focus:ring-amber-400"
+                />
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => applyLink(linkUrlInput)}
+                  aria-label="Apply link"
+                  title="Apply link"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-700 hover:bg-amber-600 text-white font-semibold text-[11px] shrink-0"
+                >
+                  <Check className="w-3 h-3" />
+                  <span>Apply</span>
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={closeLinkEditor}
+                  aria-label="Cancel link edit"
+                  title="Cancel"
+                  className="p-1 rounded bg-stone-800 hover:bg-stone-700 text-stone-300 hover:text-white shrink-0"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              {linkError && (
+                <p className="text-[11px] text-red-300 pl-5" role="alert">
+                  {linkError}
+                </p>
+              )}
+            </div>
+          )}
 
           {/* Pointer caret arrow pointing to the selected text */}
           <div

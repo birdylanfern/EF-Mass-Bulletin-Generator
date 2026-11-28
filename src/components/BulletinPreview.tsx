@@ -2,7 +2,19 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import QRCode from 'qrcode';
 import { BulletinData } from '../types/bulletin';
 import { FileText, BookOpen } from 'lucide-react';
-import { useFloatingToolbar, FloatingToolbar } from './preview/FloatingToolbar';
+import {
+  useFloatingToolbar,
+  FloatingToolbar,
+  findEditableHost,
+  findEnclosingAnchor,
+} from './preview/FloatingToolbar';
+import { BULLETIN_COMMIT_EVENT } from './preview/previewShared';
+import {
+  applyBulletinLinkAttributes,
+  buildAutoLinkedHtmlFromPlainText,
+  matchAutoLinkTokenBeforeCursor,
+  normalizeLinkUrl,
+} from '../utils/hyperlink';
 import { Page1Cover } from './preview/Page1Cover';
 import { Page2Announcements } from './preview/Page2Announcements';
 import { Page3Meditation } from './preview/Page3Meditation';
@@ -93,6 +105,195 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
   }, [previewMode, bulletin, viewMode]);
 
   const toolbarControls = useFloatingToolbar(viewMode);
+
+  // Auto-link URLs, emails, and @handles on Space/Enter/Paste and handle Ctrl/Cmd+click inside editable fields
+  useEffect(() => {
+    const docEl = docRef.current;
+    if (!docEl) return;
+
+    const getSelectionInHost = (host: HTMLElement) => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return null;
+      const range = sel.getRangeAt(0);
+      if (range.startContainer.nodeType !== Node.TEXT_NODE) return null;
+      const textNode = range.startContainer as Text;
+      if (!host.contains(textNode) || findEnclosingAnchor(textNode, host)) return null;
+      return { sel, range, textNode, offset: range.startOffset };
+    };
+
+    const wrapTokenAsLink = (
+      host: HTMLElement,
+      sel: Selection,
+      textNode: Text,
+      start: number,
+      end: number,
+      href: string,
+      trailingCharsAfterMatch: number
+    ) => {
+      const linkRange = document.createRange();
+      linkRange.setStart(textNode, start);
+      linkRange.setEnd(textNode, end);
+      sel.removeAllRanges();
+      sel.addRange(linkRange);
+
+      document.execCommand('createLink', false, href);
+
+      const postRange = sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+      let createdAnchor = postRange ? findEnclosingAnchor(postRange.startContainer, host) : null;
+      if (!createdAnchor) {
+        const anchors = Array.from(host.querySelectorAll<HTMLAnchorElement>('a[href]'));
+        createdAnchor =
+          anchors.find((a) => {
+            if (a.getAttribute('href') !== href) return false;
+            if (!postRange) return false;
+            try {
+              return postRange.intersectsNode(a);
+            } catch {
+              return false;
+            }
+          }) || null;
+      }
+
+      if (createdAnchor) {
+        applyBulletinLinkAttributes(createdAnchor, href);
+        const caretRange = document.createRange();
+        const nextSibling = createdAnchor.nextSibling;
+        if (nextSibling && nextSibling.nodeType === Node.TEXT_NODE) {
+          const nextText = nextSibling as Text;
+          const targetOffset = Math.min(trailingCharsAfterMatch, nextText.data.length);
+          caretRange.setStart(nextText, targetOffset);
+        } else {
+          caretRange.setStartAfter(createdAnchor);
+        }
+        caretRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(caretRange);
+      }
+    };
+
+    const handleInputCapture = (e: Event) => {
+      const inputEvent = e as InputEvent;
+      if (inputEvent.isComposing) return;
+      if (inputEvent.inputType && inputEvent.inputType !== 'insertText') return;
+
+      const host = findEditableHost(e.target as Node | null, docEl);
+      if (!host) return;
+
+      const ctx = getSelectionInHost(host);
+      if (!ctx) return;
+      const { sel, textNode, offset } = ctx;
+      if (offset < 2) return;
+
+      const lastChar = textNode.data[offset - 1];
+      if (lastChar !== ' ' && lastChar !== '\u00A0') return;
+
+      const match = matchAutoLinkTokenBeforeCursor(textNode.data, offset - 1);
+      if (!match) return;
+
+      wrapTokenAsLink(
+        host,
+        sel,
+        textNode,
+        match.start,
+        match.end,
+        match.href,
+        offset - match.end
+      );
+    };
+
+    const handleKeyDownCapture = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      const host = findEditableHost(e.target as Node | null, docEl);
+      if (!host) return;
+
+      const ctx = getSelectionInHost(host);
+      if (!ctx) return;
+      const { sel, textNode, offset } = ctx;
+
+      const match = matchAutoLinkTokenBeforeCursor(textNode.data, offset);
+      if (!match) return;
+
+      wrapTokenAsLink(
+        host,
+        sel,
+        textNode,
+        match.start,
+        match.end,
+        match.href,
+        offset - match.end
+      );
+    };
+
+    const handlePasteCapture = (e: ClipboardEvent) => {
+      const host = findEditableHost(e.target as Node | null, docEl);
+      if (!host) return;
+
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && findEnclosingAnchor(sel.getRangeAt(0).startContainer, host)) {
+        return;
+      }
+
+      const plain = e.clipboardData?.getData('text/plain');
+      if (!plain) return;
+
+      const { html, hasLinks } = buildAutoLinkedHtmlFromPlainText(plain);
+      if (!hasLinks) return;
+
+      e.preventDefault();
+      document.execCommand('insertHTML', false, html);
+
+      host.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((anchor) => {
+        const normalized = normalizeLinkUrl(anchor.getAttribute('href') || '');
+        if (normalized) {
+          applyBulletinLinkAttributes(anchor, normalized);
+        }
+      });
+
+      host.dispatchEvent(new CustomEvent(BULLETIN_COMMIT_EVENT));
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      const targetEl =
+        e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement;
+      if (!targetEl) return;
+
+      const anchor = targetEl.closest<HTMLAnchorElement>('a[href]');
+      if (!anchor || !docEl.contains(anchor)) return;
+
+      const host = findEditableHost(targetEl, docEl);
+      if (!host) return;
+
+      // Inside editable text, plain clicks place the caret; only Ctrl/Cmd+click opens the link
+      e.preventDefault();
+      if (!(e.ctrlKey || e.metaKey)) {
+        return;
+      }
+
+      e.stopPropagation();
+      const safeHref = normalizeLinkUrl(anchor.getAttribute('href') || '');
+      if (!safeHref) return;
+
+      const tempLink = document.createElement('a');
+      tempLink.href = safeHref;
+      tempLink.target = '_blank';
+      tempLink.rel = 'noopener noreferrer';
+      document.body.appendChild(tempLink);
+      tempLink.click();
+      document.body.removeChild(tempLink);
+    };
+
+    docEl.addEventListener('input', handleInputCapture, true);
+    docEl.addEventListener('keydown', handleKeyDownCapture, true);
+    docEl.addEventListener('paste', handlePasteCapture, true);
+    docEl.addEventListener('click', handleClick);
+
+    return () => {
+      docEl.removeEventListener('input', handleInputCapture, true);
+      docEl.removeEventListener('keydown', handleKeyDownCapture, true);
+      docEl.removeEventListener('paste', handlePasteCapture, true);
+      docEl.removeEventListener('click', handleClick);
+    };
+  }, []);
 
   const maxFitScale =
     containerWidth > 0 && docSize && docSize.width > 0

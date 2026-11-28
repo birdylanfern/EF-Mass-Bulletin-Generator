@@ -1,5 +1,13 @@
 import React from 'react';
 import { BulletinData, LiturgicalClass } from '../../types/bulletin';
+import {
+  buildUpdatedDateFormatted,
+  formatCalendarWeekRange,
+  formatFeastTitle,
+  formatWeekdayShort,
+  normalizeEditedWeekday,
+  parseCalendarDateParts,
+} from '../../utils/calendarDisplay';
 import { FONT_GARAMOND, EditableText } from './previewShared';
 
 interface Page1CoverProps {
@@ -16,6 +24,11 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
   const { sunday, weekDays, nextSunday, massSettings, generalInfo } = bulletin;
   // Clean Kyriale title for Missal box symmetry (e.g. "Mass VI (Rex Genitor)" -> "Mass VI")
   const shortKyrialeName = massSettings.kyrialeName.split('(')[0].trim();
+
+  const weekRangeLabel =
+    weekDays.length > 0
+      ? formatCalendarWeekRange(weekDays[0], nextSunday)
+      : formatCalendarWeekRange(nextSunday, nextSunday);
 
   return (
     <div
@@ -68,28 +81,28 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
           </div>
         </div>
 
-        {/* Page 1 Body Content - Uniform gaps between banner, general info, Sunday mass, and calendar */}
-        <div className="px-5 pt-3.5 pb-6 flex-1 flex flex-col gap-3.5">
+        {/* Page 1 Body Content - Fills A5 height cleanly without trailing empty space */}
+        <div className="px-5 pt-3 pb-3.5 flex-1 min-h-0 flex flex-col gap-2.5">
           {/* 1. General Information Box */}
-          <div className="border border-stone-900 rounded-xs overflow-hidden text-black bg-white shadow-xs">
+          <div className="shrink-0 border border-stone-900 rounded-xs overflow-hidden text-black bg-white shadow-xs">
             <div className="bg-[#e5e5e5] text-center py-0.5 border-b border-stone-900">
               <h2
                 contentEditable
                 suppressContentEditableWarning
-                className="font-bold text-[13px] tracking-widest uppercase text-black cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                className="font-bold text-[14.5px] tracking-widest uppercase text-black cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                 style={{ fontFamily: FONT_GARAMOND }}
               >
                 General Information
               </h2>
             </div>
-            <div className="grid grid-cols-2 divide-x divide-stone-300 p-2 text-[12.5px] leading-tight">
+            <div className="grid grid-cols-2 divide-x divide-stone-300 px-3 py-1.5 text-[13.5px] leading-tight">
               {/* Left Column: Venue & Rosary */}
               <div className="space-y-1.5 pr-2.5">
                 <div className="flex items-start justify-between">
                   <span
                     contentEditable
                     suppressContentEditableWarning
-                    className="font-bold text-stone-900 uppercase tracking-wider text-[11px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                    className="font-bold text-stone-900 uppercase tracking-wider text-[12px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                   >
                     Venue:
                   </span>
@@ -103,7 +116,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                           generalInfo: { ...prev.generalInfo, venueName: val.trim() },
                         }))
                       }
-                      className="font-bold text-black text-[13.5px] block leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                      className="font-bold text-black text-[15px] block leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                     />
                     <EditableText
                       as="span"
@@ -114,7 +127,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                           generalInfo: { ...prev.generalInfo, venueStreet: val.trim() },
                         }))
                       }
-                      className="italic text-[12px] text-stone-700 block leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                      className="italic text-[12.5px] text-stone-700 block leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                     />
                   </div>
                 </div>
@@ -122,7 +135,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                   <span
                     contentEditable
                     suppressContentEditableWarning
-                    className="font-bold text-stone-900 uppercase tracking-wider text-[11px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                    className="font-bold text-stone-900 uppercase tracking-wider text-[12px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                   >
                     Rosary:
                   </span>
@@ -135,7 +148,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                         generalInfo: { ...prev.generalInfo, rosaryTiming: val.trim() },
                       }))
                     }
-                    className="font-bold text-black text-[13.5px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                    className="font-bold text-black text-[15px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                   />
                 </div>
               </div>
@@ -146,7 +159,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                   <span
                     contentEditable
                     suppressContentEditableWarning
-                    className="font-bold text-stone-900 uppercase tracking-wider text-[11px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                    className="font-bold text-stone-900 uppercase tracking-wider text-[12px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                   >
                     Mass Timing:
                   </span>
@@ -160,12 +173,12 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                           generalInfo: { ...prev.generalInfo, massTiming: val.trim() },
                         }))
                       }
-                      className="font-bold text-black text-[13.5px] block leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                      className="font-bold text-black text-[15px] block leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                     />
                     <span
                       contentEditable
                       suppressContentEditableWarning
-                      className="text-[10.5px] text-stone-600 block uppercase tracking-wider leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                      className="text-[11px] text-stone-600 block uppercase tracking-wider leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                     >
                       Extraordinary Form
                     </span>
@@ -175,7 +188,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                   <span
                     contentEditable
                     suppressContentEditableWarning
-                    className="font-bold text-stone-900 uppercase tracking-wider text-[11px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                    className="font-bold text-stone-900 uppercase tracking-wider text-[12px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                   >
                     Confessions:
                   </span>
@@ -188,7 +201,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                         generalInfo: { ...prev.generalInfo, confessionsTiming: val.trim() },
                       }))
                     }
-                    className="font-bold text-black text-[13.5px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                    className="font-bold text-black text-[15px] cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                   />
                 </div>
               </div>
@@ -196,7 +209,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
           </div>
 
           {/* 2. Selected Sunday Box & Edmund Campion Missal Pages Card (Balanced 50/50 Grid) */}
-          <div className="bg-[#f4f4f4] border border-stone-900 p-2 rounded-xs shadow-xs">
+          <div className="shrink-0 bg-[#f4f4f4] border border-stone-900 p-2 rounded-xs shadow-xs">
             <div className="grid grid-cols-2 gap-2.5 items-stretch">
               {/* Left Side: Sunday Title & Commemorations */}
               <div className="flex flex-col justify-center">
@@ -209,11 +222,11 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                       sunday: { ...prev.sunday, dateFormatted: val.trim() },
                     }))
                   }
-                  className="font-bold text-[14.5px] text-black leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                  className="font-bold text-[16px] text-black leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                 />
                 <EditableText
                   as="p"
-                  value={`${sunday.title}, ${sunday.liturgicalClass}`}
+                  value={`${formatFeastTitle(sunday.title)}, ${sunday.liturgicalClass}`}
                   onCommit={(val) => {
                     const trimmed = val.trim();
                     const match = trimmed.match(/^(.*),\s*(I|II|III|IV)$/i);
@@ -228,14 +241,14 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                         : { ...prev.sunday, title: trimmed },
                     }));
                   }}
-                  className="font-bold text-[14.5px] text-black leading-tight mt-0.5 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                  className="font-bold text-[16px] text-black leading-tight mt-0.5 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                 />
                 {sunday.commemoration && (
-                  <p className="text-[12px] text-stone-800 mt-1 leading-snug">
+                  <p className="text-[13px] text-stone-800 mt-1 leading-snug">
                     <span className="font-bold text-black">Commemoration:</span>{' '}
                     <EditableText
                       as="span"
-                      value={sunday.commemoration}
+                      value={formatFeastTitle(sunday.commemoration)}
                       onCommit={(val) =>
                         updateBulletin((prev) => ({
                           ...prev,
@@ -249,16 +262,16 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
               </div>
 
               {/* Right Side: Symmetrical Edmund Campion Missal Pages Card */}
-              <div className="bg-white border border-stone-900 rounded-xs p-1.5 text-black shadow-xs flex flex-col justify-between">
+              <div className="bg-white border border-stone-900 rounded-xs p-2 text-black shadow-xs flex flex-col justify-between">
                 <p
                   contentEditable
                   suppressContentEditableWarning
-                  className="text-center text-[11.5px] font-bold text-black uppercase tracking-wider border-b border-stone-300 pb-0.5 mb-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                  className="text-center text-[12.5px] font-bold text-black uppercase tracking-wider border-b border-stone-300 pb-0.5 mb-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                   style={{ fontFamily: FONT_GARAMOND }}
                 >
                   Campion Missal Pages
                 </p>
-                <div className="grid grid-cols-2 divide-x divide-stone-300 text-[11.5px] leading-tight">
+                <div className="grid grid-cols-2 divide-x divide-stone-300 text-[12.5px] leading-tight">
                   {/* Sub-column 1 */}
                   <div className="pr-1.5 space-y-1">
                     <div className="flex justify-between items-baseline">
@@ -275,7 +288,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                             massSettings: { ...prev.massSettings, orderOfMassPage: page },
                           }));
                         }}
-                        className="font-bold text-black text-[13px] ml-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                        className="font-bold text-black text-[14px] ml-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                       />
                     </div>
                     <div className="flex justify-between items-baseline">
@@ -293,7 +306,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                             massSettings: { ...prev.massSettings, propersPage: page },
                           }));
                         }}
-                        className="font-bold text-black text-[13px] ml-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                        className="font-bold text-black text-[14px] ml-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                       />
                     </div>
                   </div>
@@ -326,7 +339,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                             massSettings: { ...prev.massSettings, kyrialePage: page },
                           }));
                         }}
-                        className="font-bold text-black text-[13px] whitespace-nowrap ml-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                        className="font-bold text-black text-[14px] whitespace-nowrap ml-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                       />
                     </div>
                     <div className="flex justify-between items-baseline">
@@ -355,7 +368,7 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                             massSettings: { ...prev.massSettings, credoPage: page },
                           }));
                         }}
-                        className="font-bold text-black text-[13px] whitespace-nowrap ml-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                        className="font-bold text-black text-[14px] whitespace-nowrap ml-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                       />
                     </div>
                   </div>
@@ -364,51 +377,79 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
             </div>
           </div>
 
-          {/* 3. Calendar of the Week Section (Heading + Table as one unified block) */}
-          <div className="flex flex-col">
+          {/* 3. Calendar of the Week Section (Heading + Table stretches cleanly to page bottom) */}
+          <div className="flex-1 min-h-0 flex flex-col">
             {/* Calendar of the Week Heading */}
-            <div className="mb-1.5 flex items-center justify-between border-b-2 border-stone-900 pb-0.5">
-              <h2
-                contentEditable
-                suppressContentEditableWarning
-                className="font-bold text-[15px] text-black tracking-wider uppercase cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+            <div className="shrink-0 mb-1.5 flex items-baseline justify-between gap-2 border-b-2 border-stone-900 pb-0.5">
+              <EditableText
+                as="h2"
+                value="Calendar of the Week"
+                className="font-bold text-[15px] text-black tracking-wide uppercase whitespace-nowrap cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                 style={{ fontFamily: FONT_GARAMOND }}
-              >
-                Calendar of the Week
-              </h2>
-              <span
-                contentEditable
-                suppressContentEditableWarning
-                className="text-[11.5px] font-bold text-stone-700 uppercase tracking-wider cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
-              >
-                1962 Roman Missal
-              </span>
+              />
+              <EditableText
+                as="span"
+                value={weekRangeLabel}
+                className="text-[12px] font-bold text-stone-700 uppercase tracking-wider whitespace-nowrap shrink-0 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+              />
             </div>
 
-            {/* Weekdays Table (Monday through Saturday + Next Sunday) with increased box padding */}
-            <div className="border border-stone-900 rounded-xs divide-y divide-stone-300 overflow-hidden bg-white shadow-xs">
+            {/* Weekdays Table (Monday through Saturday + Next Sunday) */}
+            <div className="flex-1 min-h-0 flex flex-col border border-stone-900 rounded-xs divide-y divide-stone-300 overflow-hidden bg-white shadow-xs">
               {weekDays.map((day, idx) => {
-                const displayTitle =
+                const rawTitle =
                   day.isFeria || day.title.toLowerCase().startsWith('feria') ? 'Feria' : day.title;
+                const displayTitle = formatFeastTitle(rawTitle);
+                const displayCommemoration = day.commemoration
+                  ? formatFeastTitle(day.commemoration)
+                  : undefined;
+                const dateParts = parseCalendarDateParts(day);
+                const weekdayShort = formatWeekdayShort(day.dayOfWeek, day.dateStr);
+                const dayLabel = dateParts.customDayLabel ?? String(dateParts.day);
+                const isHighlighted = Boolean(day.isSunday || day.isSingaporeFeast);
 
                 return (
                   <div
                     key={day.id}
-                    className="py-2 px-3.5 flex items-center justify-between hover:bg-stone-50"
+                    className="grow py-1 px-3.5 flex items-stretch gap-3 hover:bg-stone-50"
                   >
-                    <div className="pr-3 flex-1">
+                    {/* Thin Fixed-width Left Column: Weekday centered above large Day Number */}
+                    <div className="w-[48px] shrink-0 flex flex-col items-center justify-center text-center leading-none pr-2.5 border-r border-stone-300">
                       <EditableText
-                        as="p"
-                        value={day.dateFormatted}
+                        as="span"
+                        value={weekdayShort}
+                        onCommit={(val) => {
+                          const normalized = normalizeEditedWeekday(val);
+                          if (!normalized) return;
+                          updateBulletin((prev) => {
+                            const nextDays = [...prev.weekDays];
+                            nextDays[idx] = { ...nextDays[idx], dayOfWeek: normalized };
+                            return { ...prev, weekDays: nextDays };
+                          });
+                        }}
+                        className="text-[10.5px] font-bold tracking-[0.14em] uppercase text-stone-700 leading-none cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                      />
+                      <EditableText
+                        as="span"
+                        value={dayLabel}
                         onCommit={(val) =>
                           updateBulletin((prev) => {
                             const nextDays = [...prev.weekDays];
-                            nextDays[idx] = { ...nextDays[idx], dateFormatted: val.trim() };
+                            nextDays[idx] = {
+                              ...nextDays[idx],
+                              dateFormatted: buildUpdatedDateFormatted(nextDays[idx], {
+                                dayInput: val,
+                              }),
+                            };
                             return { ...prev, weekDays: nextDays };
                           })
                         }
-                        className="font-bold text-[14px] text-black leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                        className="text-[24px] font-bold text-black leading-none tracking-tight mt-0.5 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                       />
+                    </div>
+
+                    {/* Feast Title & Commemoration */}
+                    <div className="flex-1 min-w-0 pr-4 flex flex-col justify-center py-0.5">
                       <EditableText
                         as="p"
                         value={displayTitle}
@@ -424,14 +465,16 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                             return { ...prev, weekDays: nextDays };
                           })
                         }
-                        className="text-[14px] text-stone-950 font-medium leading-tight mt-0.5 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                        className={`text-[15.5px] leading-snug cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs ${
+                          isHighlighted ? 'font-bold text-black' : 'font-medium text-stone-950'
+                        }`}
                       />
-                      {day.commemoration && (
-                        <p className="text-[12px] text-stone-800 mt-0.5 italic">
+                      {displayCommemoration && (
+                        <p className="text-[12.5px] text-stone-800 mt-0.5 italic leading-snug">
                           Commemoration:{' '}
                           <EditableText
                             as="span"
-                            value={day.commemoration}
+                            value={displayCommemoration}
                             onCommit={(val) =>
                               updateBulletin((prev) => {
                                 const nextDays = [...prev.weekDays];
@@ -444,75 +487,146 @@ export const Page1Cover: React.FC<Page1CoverProps> = ({
                         </p>
                       )}
                     </div>
+
                     {/* Consistent Classical Serif Roman Numeral */}
-                    <EditableText
-                      as="div"
-                      value={day.liturgicalClass}
-                      onCommit={(val) => {
-                        const upper = val.trim().toUpperCase();
-                        if (upper === 'I' || upper === 'II' || upper === 'III' || upper === 'IV') {
-                          updateBulletin((prev) => {
-                            const nextDays = [...prev.weekDays];
-                            nextDays[idx] = {
-                              ...nextDays[idx],
-                              liturgicalClass: upper as LiturgicalClass,
-                            };
-                            return { ...prev, weekDays: nextDays };
-                          });
-                        }
-                      }}
-                      className="text-black font-bold text-[22px] select-none min-w-9 text-right tracking-tight font-serif cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
-                      style={{ fontFamily: FONT_GARAMOND }}
-                    />
+                    <div className="flex items-center shrink-0">
+                      <EditableText
+                        as="div"
+                        value={day.liturgicalClass}
+                        onCommit={(val) => {
+                          const upper = val.trim().toUpperCase();
+                          if (upper === 'I' || upper === 'II' || upper === 'III' || upper === 'IV') {
+                            updateBulletin((prev) => {
+                              const nextDays = [...prev.weekDays];
+                              nextDays[idx] = {
+                                ...nextDays[idx],
+                                liturgicalClass: upper as LiturgicalClass,
+                              };
+                              return { ...prev, weekDays: nextDays };
+                            });
+                          }
+                        }}
+                        className="text-black font-bold text-[21px] select-none min-w-7 text-right tracking-tight font-serif cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                        style={{ fontFamily: FONT_GARAMOND }}
+                      />
+                    </div>
                   </div>
                 );
               })}
 
               {/* Next Sunday Row */}
-              <div className="py-2 px-3.5 flex items-center justify-between bg-stone-100 border-t-2 border-stone-900">
-                <div className="pr-3 flex-1">
-                  <EditableText
-                    as="p"
-                    value={nextSunday.dateFormatted}
-                    onCommit={(val) =>
-                      updateBulletin((prev) => ({
-                        ...prev,
-                        nextSunday: { ...prev.nextSunday, dateFormatted: val.trim() },
-                      }))
-                    }
-                    className="font-bold text-[14px] text-black leading-tight cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
-                  />
-                  <EditableText
-                    as="p"
-                    value={nextSunday.title}
-                    onCommit={(val) =>
-                      updateBulletin((prev) => ({
-                        ...prev,
-                        nextSunday: { ...prev.nextSunday, title: val.trim() },
-                      }))
-                    }
-                    className="text-[14.5px] text-black leading-tight mt-0.5 font-bold cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
-                  />
-                </div>
-                <EditableText
-                  as="div"
-                  value={nextSunday.liturgicalClass}
-                  onCommit={(val) => {
-                    const upper = val.trim().toUpperCase();
-                    if (upper === 'I' || upper === 'II' || upper === 'III' || upper === 'IV') {
-                      updateBulletin((prev) => ({
-                        ...prev,
-                        nextSunday: {
-                          ...prev.nextSunday,
-                          liturgicalClass: upper as LiturgicalClass,
-                        },
-                      }));
-                    }
-                  }}
-                  className="text-black font-bold text-[22px] select-none min-w-9 text-right tracking-tight font-serif cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
-                  style={{ fontFamily: FONT_GARAMOND }}
-                />
-              </div>
+              {(() => {
+                const nextSunParts = parseCalendarDateParts(nextSunday);
+                const nextSunWeekday = formatWeekdayShort(nextSunday.dayOfWeek, nextSunday.dateStr);
+                const nextSunDayLabel = nextSunParts.customDayLabel ?? String(nextSunParts.day);
+                const isNextSunHighlighted = Boolean(
+                  nextSunday.isSunday || nextSunday.isSingaporeFeast
+                );
+                const nextSunTitle = formatFeastTitle(nextSunday.title);
+                const nextSunCommemoration = nextSunday.commemoration
+                  ? formatFeastTitle(nextSunday.commemoration)
+                  : undefined;
+
+                return (
+                  <div className="grow py-1 px-3.5 flex items-stretch gap-3 bg-stone-100 border-t-2 border-stone-900">
+                    {/* Thin Fixed-width Left Column matching weekday rows */}
+                    <div className="w-[48px] shrink-0 flex flex-col items-center justify-center text-center leading-none pr-2.5 border-r border-stone-300">
+                      <EditableText
+                        as="span"
+                        value={nextSunWeekday}
+                        onCommit={(val) => {
+                          const normalized = normalizeEditedWeekday(val);
+                          if (!normalized) return;
+                          updateBulletin((prev) => ({
+                            ...prev,
+                            nextSunday: { ...prev.nextSunday, dayOfWeek: normalized },
+                          }));
+                        }}
+                        className="text-[10.5px] font-bold tracking-[0.14em] uppercase text-stone-700 leading-none cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                      />
+                      <EditableText
+                        as="span"
+                        value={nextSunDayLabel}
+                        onCommit={(val) =>
+                          updateBulletin((prev) => ({
+                            ...prev,
+                            nextSunday: {
+                              ...prev.nextSunday,
+                              dateFormatted: buildUpdatedDateFormatted(prev.nextSunday, {
+                                dayInput: val,
+                              }),
+                            },
+                          }))
+                        }
+                        className="text-[24px] font-bold text-black leading-none tracking-tight mt-0.5 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                      />
+                    </div>
+
+                    {/* Next Sunday Rubric Label, Title & Optional Commemoration */}
+                    <div className="flex-1 min-w-0 pr-4 flex flex-col justify-center py-0.5">
+                      <span
+                        contentEditable
+                        suppressContentEditableWarning
+                        className="block text-[10px] font-bold uppercase tracking-[0.16em] text-[#991b1b] leading-none mb-0.5 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                      >
+                        Next Sunday
+                      </span>
+                      <EditableText
+                        as="p"
+                        value={nextSunTitle}
+                        onCommit={(val) =>
+                          updateBulletin((prev) => ({
+                            ...prev,
+                            nextSunday: { ...prev.nextSunday, title: val.trim() },
+                          }))
+                        }
+                        className={`text-[15.5px] leading-snug cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs ${
+                          isNextSunHighlighted
+                            ? 'font-bold text-black'
+                            : 'font-medium text-stone-950'
+                        }`}
+                      />
+                      {nextSunCommemoration && (
+                        <p className="text-[12.5px] text-stone-800 mt-0.5 italic leading-snug">
+                          Commemoration:{' '}
+                          <EditableText
+                            as="span"
+                            value={nextSunCommemoration}
+                            onCommit={(val) =>
+                              updateBulletin((prev) => ({
+                                ...prev,
+                                nextSunday: { ...prev.nextSunday, commemoration: val.trim() },
+                              }))
+                            }
+                            className="cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                          />
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center shrink-0">
+                      <EditableText
+                        as="div"
+                        value={nextSunday.liturgicalClass}
+                        onCommit={(val) => {
+                          const upper = val.trim().toUpperCase();
+                          if (upper === 'I' || upper === 'II' || upper === 'III' || upper === 'IV') {
+                            updateBulletin((prev) => ({
+                              ...prev,
+                              nextSunday: {
+                                ...prev.nextSunday,
+                                liturgicalClass: upper as LiturgicalClass,
+                              },
+                            }));
+                          }
+                        }}
+                        className="text-black font-bold text-[21px] select-none min-w-7 text-right tracking-tight font-serif cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                        style={{ fontFamily: FONT_GARAMOND }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

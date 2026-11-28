@@ -1,67 +1,36 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import {
+  BULLETIN_LINK_CLASS,
+  parseRichTextSegments,
+  renderSegmentsToFragment,
+  serializeEditableElement,
+} from '../../utils/hyperlink';
 
 // Consistent EB Garamond base typography
 export const FONT_GARAMOND = "'EB Garamond', Georgia, serif";
 
-// Formats text with styled Telegram handles (@username), email addresses, and web links
-export const formatTextWithHandles = (text: string) => {
-  const parts = text.split(
-    /(https?:\/\/[^\s,;()]+|www\.[^\s,;()]+|@[a-zA-Z0-9_]+|[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g
-  );
+export const BULLETIN_COMMIT_EVENT = 'bulletin-commit-now';
 
-  return parts.map((part, index) => {
-    if (part.startsWith('http://') || part.startsWith('https://')) {
+// Formats text with styled Telegram handles (@username), email addresses, web links, and manual/existing anchors without double-wrapping
+export const formatTextWithHandles = (text: string) => {
+  const segments = parseRichTextSegments(text);
+
+  return segments.map((seg, index) => {
+    if (seg.type === 'link' && seg.href) {
       return (
         <a
           key={index}
-          href={part}
+          href={seg.href}
           target="_blank"
           rel="noopener noreferrer"
-          className="font-bold text-black underline decoration-stone-500 hover:text-stone-700 inline-block mx-0.5"
+          title={seg.href}
+          className={BULLETIN_LINK_CLASS}
         >
-          {part}
+          {seg.text}
         </a>
       );
     }
-    if (part.startsWith('www.')) {
-      return (
-        <a
-          key={index}
-          href={`https://${part}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-bold text-black underline decoration-stone-500 hover:text-stone-700 inline-block mx-0.5"
-        >
-          {part}
-        </a>
-      );
-    }
-    if (part.startsWith('@')) {
-      const username = part.slice(1);
-      return (
-        <a
-          key={index}
-          href={`https://t.me/${username}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-bold text-black underline decoration-stone-500 hover:text-stone-700 inline-block mx-0.5"
-        >
-          {part}
-        </a>
-      );
-    }
-    if (part.includes('@') && part.includes('.') && !part.includes(' ')) {
-      return (
-        <a
-          key={index}
-          href={`mailto:${part}`}
-          className="font-bold text-black underline decoration-stone-500 hover:text-stone-700 inline-block mx-0.5"
-        >
-          {part}
-        </a>
-      );
-    }
-    return <span key={index}>{part}</span>;
+    return <span key={index}>{seg.text}</span>;
   });
 };
 
@@ -82,6 +51,9 @@ export const EditableText: React.FC<EditableTextProps> = ({
 }) => {
   const ref = useRef<HTMLElement | null>(null);
   const timerRef = useRef<number | null>(null);
+  const dirtyRef = useRef(false);
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
   const latestOnCommitRef = useRef(onCommit);
   latestOnCommitRef.current = onCommit;
 
@@ -89,43 +61,61 @@ export const EditableText: React.FC<EditableTextProps> = ({
     const el = ref.current;
     if (!el) return;
     if (document.activeElement !== el) {
-      const currentText = el.innerText ?? el.textContent ?? '';
-      if (currentText !== value) {
-        el.innerText = value;
+      const serialized = serializeEditableElement(el);
+      if (serialized !== value) {
+        el.replaceChildren(renderSegmentsToFragment(value, document));
       }
+      dirtyRef.current = false;
     }
   }, [value]);
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
-
-  const readText = (el: HTMLElement) => (el.innerText ?? el.textContent ?? '').replace(/\r/g, '');
-
-  const handleInput = (e: React.FormEvent<HTMLElement>) => {
-    if (!latestOnCommitRef.current) return;
-    const text = readText(e.currentTarget);
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-    }
-    timerRef.current = window.setTimeout(() => {
-      latestOnCommitRef.current?.(text);
-    }, 150);
-  };
-
-  const handleBlur = (e: React.FocusEvent<HTMLElement>) => {
+  const commitNow = useCallback(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current);
       timerRef.current = null;
     }
-    const text = readText(e.currentTarget);
-    if (text !== value) {
-      latestOnCommitRef.current?.(text);
+    const el = ref.current;
+    if (!el) return;
+    dirtyRef.current = false;
+    const next = serializeEditableElement(el);
+    if (next !== latestValueRef.current) {
+      latestOnCommitRef.current?.(next);
     }
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const handleCommitEvent = () => commitNow();
+    el.addEventListener(BULLETIN_COMMIT_EVENT, handleCommitEvent);
+    return () => {
+      el.removeEventListener(BULLETIN_COMMIT_EVENT, handleCommitEvent);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (dirtyRef.current) {
+        commitNow();
+      }
+    };
+  }, [commitNow]);
+
+  const handleInput = (e: React.FormEvent<HTMLElement>) => {
+    if (!latestOnCommitRef.current) return;
+    dirtyRef.current = true;
+    const text = serializeEditableElement(e.currentTarget);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      dirtyRef.current = false;
+      latestOnCommitRef.current?.(text);
+    }, 150);
+  };
+
+  const handleBlur = () => {
+    commitNow();
   };
 
   return (
@@ -152,61 +142,78 @@ export const EditableAnnouncementBody: React.FC<EditableAnnouncementBodyProps> =
   onCommit,
   className,
 }) => {
-  const [displayValue, setDisplayValue] = useState(value);
-  const isFocusedRef = useRef(false);
+  const ref = useRef<HTMLDivElement | null>(null);
   const timerRef = useRef<number | null>(null);
+  const dirtyRef = useRef(false);
+  const latestValueRef = useRef(value);
+  latestValueRef.current = value;
   const latestOnCommitRef = useRef(onCommit);
   latestOnCommitRef.current = onCommit;
 
-  useEffect(() => {
-    if (!isFocusedRef.current && value !== displayValue) {
-      setDisplayValue(value);
-    }
-  }, [value, displayValue]);
-
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (document.activeElement !== el) {
+      const serialized = serializeEditableElement(el).trimEnd();
+      if (serialized !== value.trimEnd()) {
+        el.replaceChildren(renderSegmentsToFragment(value, document));
       }
-    };
+      dirtyRef.current = false;
+    }
+  }, [value]);
+
+  const commitNow = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    const el = ref.current;
+    if (!el) return;
+    dirtyRef.current = false;
+    const next = serializeEditableElement(el).trimEnd();
+    if (next !== latestValueRef.current) {
+      latestOnCommitRef.current?.(next);
+    }
   }, []);
 
-  const readText = (el: HTMLElement) =>
-    (el.innerText ?? el.textContent ?? '').replace(/\r/g, '').trimEnd();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const handleCommitEvent = () => commitNow();
+    el.addEventListener(BULLETIN_COMMIT_EVENT, handleCommitEvent);
+    return () => {
+      el.removeEventListener(BULLETIN_COMMIT_EVENT, handleCommitEvent);
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (dirtyRef.current) {
+        commitNow();
+      }
+    };
+  }, [commitNow]);
 
   return (
     <div
+      ref={ref}
       contentEditable
       suppressContentEditableWarning
-      onFocus={() => {
-        isFocusedRef.current = true;
-      }}
       onInput={(e) => {
-        const text = readText(e.currentTarget);
+        if (!latestOnCommitRef.current) return;
+        dirtyRef.current = true;
+        const text = serializeEditableElement(e.currentTarget).trimEnd();
         if (timerRef.current !== null) {
           window.clearTimeout(timerRef.current);
         }
         timerRef.current = window.setTimeout(() => {
+          timerRef.current = null;
+          dirtyRef.current = false;
           latestOnCommitRef.current?.(text);
         }, 150);
       }}
-      onBlur={(e) => {
-        isFocusedRef.current = false;
-        if (timerRef.current !== null) {
-          window.clearTimeout(timerRef.current);
-          timerRef.current = null;
-        }
-        const text = readText(e.currentTarget);
-        setDisplayValue(text);
-        if (text !== value) {
-          latestOnCommitRef.current?.(text);
-        }
-      }}
+      onBlur={commitNow}
       className={className}
-    >
-      {formatTextWithHandles(displayValue)}
-    </div>
+    />
   );
 };
 

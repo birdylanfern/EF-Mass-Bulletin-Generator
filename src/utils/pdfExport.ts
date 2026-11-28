@@ -53,7 +53,7 @@ export function extractLinksFromPage(
 
     const rawHref = anchor.getAttribute('href') || anchor.href || '';
     const trimmed = rawHref.trim();
-    if (!trimmed || trimmed === '#' || trimmed.startsWith('javascript:')) return;
+    if (!trimmed || trimmed === '#' || /^(javascript|data|vbscript):/i.test(trimmed)) return;
 
     let url = trimmed;
     if (url.startsWith('//')) {
