@@ -62,15 +62,6 @@ export const Page3Meditation: React.FC<Page3MeditationProps> = ({
             }))
           }
         />
-
-        {/* Page 3 Footer */}
-        <div
-          contentEditable
-          suppressContentEditableWarning
-          className="shrink-0 text-center text-stone-700 text-[11px] font-bold pt-1.5 border-t border-stone-300 mt-2 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
-        >
-          — Page 3 —
-        </div>
       </div>
     </div>
   );
