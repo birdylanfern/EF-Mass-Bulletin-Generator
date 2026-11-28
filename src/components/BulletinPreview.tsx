@@ -56,7 +56,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
       });
   }, [generalInfo.linkTreeUrl]);
 
-  // Preview format: 'pages' (A5 sequential 1..4) or 'booklet' (A4 landscape spreads [4|1] and [2|3])
+  // Preview format: 'pages' (A5 sequential 1..4) or 'booklet' (A4 landscape spreads [2|1] and [3|4])
   const [previewMode, setPreviewMode] = useState<'pages' | 'booklet'>('pages');
 
   // Track available preview width & unscaled #bulletin-document dimensions so pages fit without horizontal scrolling
@@ -141,7 +141,7 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
             }`}
           >
             <BookOpen className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400" />
-            <span>A4 Folded Booklet Spreads ([4|1] &amp; [2|3])</span>
+            <span>A4 Folded Booklet Spreads ([2|1] &amp; [3|4])</span>
           </button>
         </div>
         <div className="text-stone-500 dark:text-stone-400 font-mono text-[11px] hidden sm:flex items-center gap-2">
@@ -180,12 +180,12 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
               >
                 <span className="flex items-center gap-1.5">
                   <span className="px-2 py-0.5 rounded bg-stone-800 text-amber-300 font-bold text-[10.5px]">
-                    Sheet 1: Outer Side (A4 Landscape)
+                    Sheet 1: Side 1 (A4 Landscape)
                   </span>
-                  <span>Fold in half along center spine • Back Cover (Page 4) &amp; Front Cover (Page 1)</span>
+                  <span>Center-folded spread • Page 2 &amp; Page 1</span>
                 </span>
                 <span className="text-stone-500 dark:text-stone-400 font-mono text-[11px]">
-                  [ Left: Page 4 ] | [ Right: Page 1 ]
+                  [ Left: Page 2 ] | [ Right: Page 1 ]
                 </span>
               </div>
             )}
@@ -204,12 +204,12 @@ export const BulletinPreview: React.FC<BulletinPreviewProps> = ({
               >
                 <span className="flex items-center gap-1.5">
                   <span className="px-2 py-0.5 rounded bg-stone-800 text-amber-300 font-bold text-[10.5px]">
-                    Sheet 2: Inner Side (A4 Landscape)
+                    Sheet 2: Side 2 (A4 Landscape)
                   </span>
-                  <span>Reverse side of Sheet 1 (flip on short edge) • Inside Left (Page 2) &amp; Inside Right (Page 3)</span>
+                  <span>Reverse side of Sheet 1 • Page 3 &amp; Page 4</span>
                 </span>
                 <span className="text-stone-500 dark:text-stone-400 font-mono text-[11px]">
-                  [ Left: Page 2 ] | [ Right: Page 3 ]
+                  [ Left: Page 3 ] | [ Right: Page 4 ]
                 </span>
               </div>
             )}

@@ -4,9 +4,9 @@ An elegant, production-grade liturgical bulletin generator engineered for the **
 
 The application automatically calculates liturgical days according to the **1962 Roman Missal** (including Singapore archdiocesan feasts and post-Epiphany/post-Pentecost Sunday titling), renders authentic EB Garamond sacred typography with traditional rubric styling, supports live in-place editing with automatic draft saving, and exports high-resolution PDFs in two formats:
 1. **Download E-bulletin**: 4 sequential A5 pages optimized for mobile/tablet reading and online distribution.
-2. **Download Booklet**: 2-sheet A4 landscape folded booklet imposition:
-   - **Sheet 1 (Outer Spread)**: Page 4 (Back Cover) | Page 1 (Front Cover)
-   - **Sheet 2 (Inner Spread)**: Page 2 (Inside Left) | Page 3 (Inside Right)
+2. **Download Booklet**: 2-sheet A4 landscape folded booklet imposition (`2, 1, 3, 4`):
+   - **Sheet 1**: Page 2 | Page 1
+   - **Sheet 2**: Page 3 | Page 4
    - Ready for double-sided short-edge printing and folding into a 4-page A5 booklet.
 
 ---
@@ -189,9 +189,9 @@ The header bar provides two one-click export actions powered by `html-to-image` 
 - Output filename format: `YYYY-MM-DD (D MMMM YYYY).pdf` (e.g., `2026-10-18 (18 October 2026).pdf`).
 
 ### 2. "Download Booklet"
-- Arranged in 2-sheet A4 landscape folded booklet format:
-  - **Sheet 1**: Left = Page 4 (Meditation Part II) | Right = Page 1 (Front Cover)
-  - **Sheet 2**: Left = Page 2 (Announcements) | Right = Page 3 (Meditation Part I)
+- Arranged in 2-sheet A4 landscape folded booklet format (`2, 1, 3, 4`):
+  - **Sheet 1**: Left = Page 2 (Announcements) | Right = Page 1 (Front Cover)
+  - **Sheet 2**: Left = Page 3 (Meditation Part I) | Right = Page 4 (Meditation Part II)
 - Output filename format: `YYYY-MM-DD (D MMMM YYYY) Booklet.pdf`.
 - **Printing instructions**:
   1. Print double-sided ("Flip on short edge" / "Short-edge binding").

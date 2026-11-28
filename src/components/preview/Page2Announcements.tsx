@@ -27,7 +27,7 @@ export const Page2Announcements: React.FC<Page2AnnouncementsProps> = ({
       style={{
         fontFamily: FONT_GARAMOND,
         fontFeatureSettings: '"liga" 1, "kern" 1, "dlig" 1',
-        order: previewMode === 'booklet' ? 4 : 2,
+        order: previewMode === 'booklet' ? 1 : 2,
       }}
     >
       <div className="flex-1 flex flex-col justify-between h-full">

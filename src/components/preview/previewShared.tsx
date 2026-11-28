@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 
 // Consistent EB Garamond base typography
 export const FONT_GARAMOND = "'EB Garamond', Georgia, serif";
@@ -210,11 +210,9 @@ export const EditableAnnouncementBody: React.FC<EditableAnnouncementBodyProps> =
   );
 };
 
-// Formats meditation paragraphs cleanly in line with the text
+// Formats meditation paragraphs cleanly in line with the text, reading --med-fs / --med-lh CSS variables
 const renderMeditationParagraphs = (
   text: string,
-  fontSize: number,
-  lineHeight: number,
   onChangeText?: (updated: string) => void
 ) => {
   const paragraphs = text.split('\n\n').filter((p) => p.trim().length > 0);
@@ -244,7 +242,7 @@ const renderMeditationParagraphs = (
             className="text-center font-bold tracking-[0.22em] uppercase text-stone-900 py-0.5 border-y border-stone-400 mb-1 cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
             style={{
               fontFamily: FONT_GARAMOND,
-              fontSize: `${Math.max(10, +(fontSize * 0.88).toFixed(1))}px`,
+              fontSize: 'max(10px, calc(var(--med-fs) * 0.88))',
             }}
           >
             ☩ {pointHeader} ☩
@@ -265,8 +263,8 @@ const renderMeditationParagraphs = (
           className="indent-6 text-justify text-black cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
           style={{
             fontFamily: FONT_GARAMOND,
-            fontSize: `${fontSize}px`,
-            lineHeight,
+            fontSize: 'var(--med-fs)',
+            lineHeight: 'var(--med-lh)',
           }}
         />
       </div>
@@ -274,53 +272,111 @@ const renderMeditationParagraphs = (
   });
 };
 
-// AutoFitMeditation: Failsafe component to guarantee text never overruns the A5 page
+export const MEDITATION_MIN_FONT_PX = 8.0;
+export const MEDITATION_MAX_FONT_PX = 16.0;
+export const MEDITATION_FONT_STEP_PX = 0.1;
+export const MEDITATION_FIT_SAFETY_MARGIN_PX = 3;
+
+const getMeditationLineHeight = (sizePx: number): number =>
+  sizePx < 11.2 ? 1.5 : sizePx < 12.6 ? 1.58 : 1.66;
+
+const applyMeditationCssVars = (contentEl: HTMLElement, sizePx: number) => {
+  const lineHeight = getMeditationLineHeight(sizePx);
+  const isCompactGap = sizePx < 11.5;
+  contentEl.style.setProperty('--med-fs', `${sizePx.toFixed(1)}px`);
+  contentEl.style.setProperty('--med-lh', String(lineHeight));
+  contentEl.classList.toggle('space-y-1.5', isCompactGap);
+  contentEl.classList.toggle('space-y-2.5', !isCompactGap);
+};
+
+// AutoFitMeditation: Binary-search largest font size (8px–16px, 0.1px steps) that fits inside the A5 page
 export interface AutoFitMeditationProps {
   text: string;
   onChangeText?: (updated: string) => void;
 }
 
 export const AutoFitMeditation: React.FC<AutoFitMeditationProps> = ({ text, onChangeText }) => {
-  const containerRef = React.useRef<HTMLDivElement>(null);
-  const contentRef = React.useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [fontSize, setFontSize] = useState<number>(MEDITATION_MAX_FONT_PX);
+  const fontSizeRef = useRef<number>(MEDITATION_MAX_FONT_PX);
 
-  // Compute a smart baseline font size from word count
-  const getInitialFontSize = (content: string) => {
-    const words = content.split(/\s+/).filter(Boolean).length;
-    if (words > 750) return 10.0;
-    if (words > 600) return 11.0;
-    if (words > 480) return 12.0;
-    if (words > 380) return 12.8;
-    if (words > 280) return 13.5;
-    return 14.0;
-  };
-
-  const [fontSize, setFontSize] = React.useState<number>(() => getInitialFontSize(text));
-
-  // Reset to computed baseline when text changes
-  React.useEffect(() => {
-    setFontSize(getInitialFontSize(text));
-  }, [text]);
-
-  // Failsafe auto-shrink effect:
-  // If content scrollHeight exceeds container clientHeight, decrease font size step-by-step
-  React.useLayoutEffect(() => {
+  const fitMeditation = useCallback(() => {
     const container = containerRef.current;
     const content = contentRef.current;
     if (!container || !content) return;
 
-    const isOverflowing = content.scrollHeight > container.clientHeight + 1;
-    if (isOverflowing && fontSize > 8.0) {
-      const overshoot = content.scrollHeight - container.clientHeight;
-      const step = overshoot > 50 ? 0.8 : overshoot > 20 ? 0.4 : 0.2;
-      const nextSize = Math.max(8.0, +(fontSize - step).toFixed(2));
-      if (nextSize < fontSize) {
-        setFontSize(nextSize);
+    const targetHeight = container.clientHeight - MEDITATION_FIT_SAFETY_MARGIN_PX;
+    if (targetHeight <= 0) return;
+
+    const minSteps = Math.round(MEDITATION_MIN_FONT_PX / MEDITATION_FONT_STEP_PX);
+    const maxSteps = Math.round(MEDITATION_MAX_FONT_PX / MEDITATION_FONT_STEP_PX);
+
+    let low = minSteps;
+    let high = maxSteps;
+    let bestSteps = minSteps;
+
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidatePx = +(mid * MEDITATION_FONT_STEP_PX).toFixed(1);
+      applyMeditationCssVars(content, candidatePx);
+      if (content.scrollHeight <= targetHeight) {
+        bestSteps = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
       }
     }
-  }, [fontSize, text]);
 
-  const lineHeight = fontSize < 11.2 ? 1.5 : fontSize < 12.6 ? 1.58 : 1.66;
+    const bestPx = +(bestSteps * MEDITATION_FONT_STEP_PX).toFixed(1);
+    applyMeditationCssVars(content, bestPx);
+    if (bestPx !== fontSizeRef.current) {
+      fontSizeRef.current = bestPx;
+      setFontSize(bestPx);
+    }
+  }, []);
+
+  // Re-fit synchronously whenever meditation text changes
+  useLayoutEffect(() => {
+    fitMeditation();
+  }, [text, fitMeditation]);
+
+  // Re-fit on font load and container resize
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let cancelled = false;
+    let observer: ResizeObserver | null = null;
+
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        if (!cancelled) {
+          fitMeditation();
+        }
+      });
+      observer.observe(container);
+    }
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready
+        .then(() => {
+          if (!cancelled) {
+            fitMeditation();
+          }
+        })
+        .catch(() => {
+          // Ignore font readiness rejections
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
+  }, [fitMeditation]);
+
+  const lineHeight = getMeditationLineHeight(fontSize);
   const spacingClass = fontSize < 11.5 ? 'space-y-1.5' : 'space-y-2.5';
 
   return (
@@ -330,10 +386,18 @@ export const AutoFitMeditation: React.FC<AutoFitMeditationProps> = ({ text, onCh
     >
       <div
         ref={contentRef}
+        onInput={fitMeditation}
         className={spacingClass}
-        style={{ fontSize: `${fontSize}px`, lineHeight }}
+        style={
+          {
+            '--med-fs': `${fontSize.toFixed(1)}px`,
+            '--med-lh': String(lineHeight),
+            fontSize: 'var(--med-fs)',
+            lineHeight: 'var(--med-lh)',
+          } as React.CSSProperties
+        }
       >
-        {renderMeditationParagraphs(text, fontSize, lineHeight, onChangeText)}
+        {renderMeditationParagraphs(text, onChangeText)}
       </div>
     </div>
   );

@@ -175,7 +175,7 @@ export default function App() {
     }
   };
 
-  // Download Folded A4 Landscape Booklet (Side 1: Pgs 4 & 1, Side 2: Pgs 2 & 3)
+  // Download Folded A4 Landscape Booklet (Side 1: Pgs 2 & 1, Side 2: Pgs 3 & 4)
   const handleDownloadBooklet = async () => {
     setIsDownloading(true);
     setDownloadType('booklet');
@@ -445,7 +445,7 @@ export default function App() {
             </div>
             <p className="text-stone-300 text-[11px] leading-relaxed">
               {downloadSuccessType === 'booklet'
-                ? 'Your 2-page A4 landscape booklet (Side 1: Pages 4 & 1, Side 2: Pages 2 & 3) is ready for double-sided printing and center folding.'
+                ? 'Your 2-page A4 landscape booklet (Side 1: Pages 2 & 1, Side 2: Pages 3 & 4) is ready for double-sided printing and center folding.'
                 : 'Your 4-page A5 digital E-bulletin with clickable links is ready.'}
             </p>
             {downloadBlobUrl && (

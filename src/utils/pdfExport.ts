@@ -288,10 +288,9 @@ export async function exportBulletinToPdf(
 /**
  * Exports the bulletin as a folded A4 landscape booklet (297mm × 210mm).
  * Imposition layout:
- * - Sheet 1 (Outer spread): Page 4 (left: back cover) and Page 1 (right: front cover).
- * - Sheet 2 (Inner spread): Page 2 (left: inside reading) and Page 3 (right: inside notices).
- * When printed double-sided (duplex flip on short edge) and folded down the center,
- * it forms a professional 4-page folded parish bulletin booklet.
+ * - Sheet 1 (Side 1): Page 2 (left) and Page 1 (right).
+ * - Sheet 2 (Side 2): Page 3 (left) and Page 4 (right).
+ * Arranged in 2, 1, 3, 4 sequence across the two A4 landscape spreads.
  */
 export async function exportBookletToPdf(
   containerId: string,
@@ -324,15 +323,15 @@ export async function exportBookletToPdf(
   const scaleX = halfWidth / 148; // Scale links from nominal 148mm to 148.5mm
 
   const p1 = pages[0]; // Front Cover
-  const p2 = pages[1]; // Meditations
-  const p3 = pages[2]; // Announcements
-  const p4 = pages[3]; // Back Cover
+  const p2 = pages[1]; // Announcements
+  const p3 = pages[2]; // Meditations Part I
+  const p4 = pages[3]; // Meditations Part II
 
-  // ================= SHEET 1: OUTER SPREAD (Side 1) =================
-  // Left half: Page 4 (Back Cover) [0 to 148.5mm]
-  // Right half: Page 1 (Front Cover) [148.5 to 297mm]
-  pdf.addImage(p4.imgData, 'PNG', 0, 0, halfWidth, pageHeight, undefined, 'FAST');
-  for (const link of p4.links) {
+  // ================= SHEET 1: SIDE 1 (2 | 1) =================
+  // Left half: Page 2 [0 to 148.5mm]
+  // Right half: Page 1 [148.5 to 297mm]
+  pdf.addImage(p2.imgData, 'PNG', 0, 0, halfWidth, pageHeight, undefined, 'FAST');
+  for (const link of p2.links) {
     pdf.link(link.x * scaleX, link.y + link.h, link.w * scaleX, -link.h, { url: link.url });
   }
 
@@ -341,18 +340,18 @@ export async function exportBookletToPdf(
     pdf.link(halfWidth + (link.x * scaleX), link.y + link.h, link.w * scaleX, -link.h, { url: link.url });
   }
 
-  // ================= SHEET 2: INNER SPREAD (Side 2) =================
-  // Left half: Page 2 (Meditations) [0 to 148.5mm]
-  // Right half: Page 3 (Announcements) [148.5 to 297mm]
+  // ================= SHEET 2: SIDE 2 (3 | 4) =================
+  // Left half: Page 3 [0 to 148.5mm]
+  // Right half: Page 4 [148.5 to 297mm]
   pdf.addPage('a4', 'landscape');
 
-  pdf.addImage(p2.imgData, 'PNG', 0, 0, halfWidth, pageHeight, undefined, 'FAST');
-  for (const link of p2.links) {
+  pdf.addImage(p3.imgData, 'PNG', 0, 0, halfWidth, pageHeight, undefined, 'FAST');
+  for (const link of p3.links) {
     pdf.link(link.x * scaleX, link.y + link.h, link.w * scaleX, -link.h, { url: link.url });
   }
 
-  pdf.addImage(p3.imgData, 'PNG', halfWidth, 0, halfWidth, pageHeight, undefined, 'FAST');
-  for (const link of p3.links) {
+  pdf.addImage(p4.imgData, 'PNG', halfWidth, 0, halfWidth, pageHeight, undefined, 'FAST');
+  for (const link of p4.links) {
     pdf.link(halfWidth + (link.x * scaleX), link.y + link.h, link.w * scaleX, -link.h, { url: link.url });
   }
 

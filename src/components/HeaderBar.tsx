@@ -172,7 +172,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           <button
             onClick={onDownloadBooklet}
             disabled={isDownloading}
-            title="Download A4 landscape 2-page print booklet (Side 1: Pgs 4 & 1, Side 2: Pgs 2 & 3)"
+            title="Download A4 landscape 2-page print booklet (Side 1: Pgs 2 & 1, Side 2: Pgs 3 & 4)"
             className={`flex items-center gap-1.5 px-3 py-2 rounded-lg font-semibold text-xs tracking-wide transition-all shadow-sm ${
               downloadSuccess && downloadSuccessType === 'booklet'
                 ? 'bg-emerald-700 text-white'

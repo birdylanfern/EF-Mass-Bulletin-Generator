@@ -16,11 +16,13 @@ export const Page3Meditation: React.FC<Page3MeditationProps> = ({
   return (
     <div
       data-page="3"
-      className="page-sheet page-break-after-pdf w-[148mm] h-[210mm] min-h-[210mm] max-h-[210mm] bg-white text-black shadow-xl print:shadow-none flex flex-col justify-between p-5 overflow-hidden ring-1 ring-stone-400 print:ring-0 box-border"
+      className={`page-sheet page-break-after-pdf w-[148mm] h-[210mm] min-h-[210mm] max-h-[210mm] bg-white text-black shadow-xl print:shadow-none flex flex-col justify-between p-5 overflow-hidden ring-1 ring-stone-400 print:ring-0 box-border ${
+        previewMode === 'booklet' ? 'border-r border-dashed border-stone-300' : ''
+      }`}
       style={{
         fontFamily: FONT_GARAMOND,
         fontFeatureSettings: '"liga" 1, "kern" 1, "dlig" 1',
-        order: previewMode === 'booklet' ? 5 : 3,
+        order: previewMode === 'booklet' ? 4 : 3,
       }}
     >
       <div className="flex-1 flex flex-col justify-between h-full overflow-hidden">
