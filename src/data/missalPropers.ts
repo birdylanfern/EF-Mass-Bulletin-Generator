@@ -90,18 +90,19 @@ export const CAMPION_MISSAL_PROPERS: Record<string, MissalEntry> = {
 };
 
 export const COMMON_KYRIALES = [
-  { name: 'Mass I (Lux et origo)', page: 700, season: 'Easter Season' },
-  { name: 'Mass IV (Cunctipotens Genitor)', page: 710, season: 'Feasts' },
-  { name: 'Mass VI (Rex Genitor)', page: 718, season: 'Sundays & Feasts' },
-  { name: 'Mass VIII (De Angelis)', page: 726, season: 'General / Festive' },
-  { name: 'Mass IX (Cum jubilo)', page: 732, season: 'Marian Feasts' },
+  { name: 'Mass I (Lux et origo)', page: 696, season: 'Easter Season' },
+  { name: 'Mass II (Kyrie fons bonitatis)', page: 700, season: '1st Class Feasts' },
+  { name: 'Mass IV (Cunctipotens Genitor)', page: 710, season: '2nd Class Feasts' },
+  { name: 'Mass VI (Rex Genitor)', page: 718, season: '2nd Class Feasts' },
+  { name: 'Mass VIII (De Angelis)', page: 727, season: '2nd Class Feasts' },
+  { name: 'Mass IX (Cum jubilo)', page: 731, season: 'Marian Feasts' },
   { name: 'Mass XI (Orbis factor)', page: 740, season: 'Sundays throughout the Year' },
-  { name: 'Mass XVII', page: 760, season: 'Sundays of Advent & Lent' },
-  { name: 'Mass XVIII', page: 764, season: 'Ferial Days' },
+  { name: 'Mass XVII', page: 762, season: 'Sundays of Advent & Lent' },
+  { name: 'Mass XVIII', page: 765, season: 'Ferial Days' },
 ];
 
 export const COMMON_CREDOS = [
-  { name: 'Credo I', page: 769 },
+  { name: 'Credo I', page: 768 },
   { name: 'Credo II', page: 772 },
   { name: 'Credo III', page: 776 },
   { name: 'Credo IV', page: 780 },
