@@ -1,7 +1,26 @@
-import React from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { BulletinData } from '../../types/bulletin';
 import { SocialIcons } from '../SocialIcons';
 import { FONT_GARAMOND, EditableText, EditableAnnouncementBody } from './previewShared';
+
+const ANNOUNCEMENT_MIN_FONT_PX = 11.0;
+const ANNOUNCEMENT_MAX_FONT_PX = 16.0;
+const ANNOUNCEMENT_FONT_STEP_PX = 0.1;
+const ANNOUNCEMENT_FIT_SAFETY_MARGIN_PX = 3;
+
+const getAnnouncementLineHeight = (sizePx: number): number =>
+  sizePx < 12.2 ? 1.4 : sizePx < 13.8 ? 1.45 : 1.5;
+
+const applyAnnouncementCssVars = (contentEl: HTMLElement, sizePx: number) => {
+  const lineHeight = getAnnouncementLineHeight(sizePx);
+  const titlePx = Math.min(17.5, +(sizePx * 1.12).toFixed(1));
+  const isCompact = sizePx < 12.2;
+  contentEl.style.setProperty('--ann-fs', `${sizePx.toFixed(1)}px`);
+  contentEl.style.setProperty('--ann-title-fs', `${titlePx.toFixed(1)}px`);
+  contentEl.style.setProperty('--ann-lh', String(lineHeight));
+  contentEl.classList.toggle('space-y-1.5', isCompact);
+  contentEl.classList.toggle('space-y-2.5', !isCompact);
+};
 
 interface Page2AnnouncementsProps {
   bulletin: BulletinData;
@@ -17,6 +36,87 @@ export const Page2Announcements: React.FC<Page2AnnouncementsProps> = ({
   qrCodeDataUrl,
 }) => {
   const { announcements, generalInfo } = bulletin;
+  const containerRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [fontSize, setFontSize] = useState<number>(14.2);
+  const fontSizeRef = useRef<number>(14.2);
+
+  const fitAnnouncements = useCallback(() => {
+    const container = containerRef.current;
+    const content = contentRef.current;
+    if (!container || !content) return;
+
+    const targetHeight = container.clientHeight - ANNOUNCEMENT_FIT_SAFETY_MARGIN_PX;
+    if (targetHeight <= 0) return;
+
+    const minSteps = Math.round(ANNOUNCEMENT_MIN_FONT_PX / ANNOUNCEMENT_FONT_STEP_PX);
+    const maxSteps = Math.round(ANNOUNCEMENT_MAX_FONT_PX / ANNOUNCEMENT_FONT_STEP_PX);
+
+    let low = minSteps;
+    let high = maxSteps;
+    let bestSteps = minSteps;
+
+    while (low <= high) {
+      const mid = Math.floor((low + high) / 2);
+      const candidatePx = +(mid * ANNOUNCEMENT_FONT_STEP_PX).toFixed(1);
+      applyAnnouncementCssVars(content, candidatePx);
+      if (content.scrollHeight <= targetHeight) {
+        bestSteps = mid;
+        low = mid + 1;
+      } else {
+        high = mid - 1;
+      }
+    }
+
+    const bestPx = +(bestSteps * ANNOUNCEMENT_FONT_STEP_PX).toFixed(1);
+    applyAnnouncementCssVars(content, bestPx);
+    if (bestPx !== fontSizeRef.current) {
+      fontSizeRef.current = bestPx;
+      setFontSize(bestPx);
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    fitAnnouncements();
+  }, [announcements, fitAnnouncements]);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let cancelled = false;
+    let observer: ResizeObserver | null = null;
+
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        if (!cancelled) {
+          fitAnnouncements();
+        }
+      });
+      observer.observe(container);
+    }
+
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready
+        .then(() => {
+          if (!cancelled) {
+            fitAnnouncements();
+          }
+        })
+        .catch(() => {
+          // Ignore font readiness rejections
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
+  }, [fitAnnouncements]);
+
+  const lineHeight = getAnnouncementLineHeight(fontSize);
+  const titleSize = Math.min(17.5, +(fontSize * 1.12).toFixed(1));
+  const isCompact = fontSize < 12.2;
 
   return (
     <div
@@ -30,14 +130,14 @@ export const Page2Announcements: React.FC<Page2AnnouncementsProps> = ({
         order: previewMode === 'booklet' ? 1 : 2,
       }}
     >
-      <div className="flex-1 flex flex-col justify-between h-full">
+      <div className="flex-1 min-h-0 flex flex-col justify-between h-full">
         {/* Top Section: Priests, Socials & Announcements Title */}
         <div data-page2-top className="shrink-0">
           {/* Top Socials & Priests Header */}
           <div className="pb-2 text-center border-b border-stone-300">
             <SocialIcons email={generalInfo.email} linkTreeUrl={generalInfo.linkTreeUrl} />
             <p
-              className="mt-1.5 text-[13px] font-bold text-black tracking-wide uppercase"
+              className="mt-1.5 text-[13.5px] font-bold text-black tracking-wide uppercase"
               style={{ fontFamily: FONT_GARAMOND }}
             >
               Our Priests:{' '}
@@ -56,12 +156,12 @@ export const Page2Announcements: React.FC<Page2AnnouncementsProps> = ({
           </div>
 
           {/* Announcements Banner */}
-          <div className="border border-stone-900 rounded-xs mt-2 mb-1.5 overflow-hidden shadow-xs">
+          <div className="border border-stone-900 rounded-xs mt-2 mb-2 overflow-hidden shadow-xs">
             <div className="bg-[#e5e5e5] text-center py-0.5 border-b border-stone-900">
               <h2
                 contentEditable
                 suppressContentEditableWarning
-                className="text-black font-bold text-[13px] tracking-widest uppercase cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                className="text-black font-bold text-[14px] tracking-widest uppercase cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
                 style={{ fontFamily: FONT_GARAMOND }}
               >
                 Announcements
@@ -70,40 +170,66 @@ export const Page2Announcements: React.FC<Page2AnnouncementsProps> = ({
           </div>
         </div>
 
-        {/* Announcements List - Directly editable on preview */}
-        <div data-page2-announcements className="space-y-3 my-2">
-          {announcements.map((item, idx) => (
-            <div
-              key={item.id}
-              className="border border-stone-300 rounded-xs p-3 bg-stone-50/70 shadow-xs"
-            >
-              <EditableText
-                as="h3"
-                value={`❖ ${item.title}`}
-                onCommit={(val) => {
-                  const cleaned = val.trim().replace(/^[❖\s]+/, '').trim();
-                  updateBulletin((prev) => {
-                    const next = [...prev.announcements];
-                    next[idx] = { ...next[idx], title: cleaned };
-                    return { ...prev, announcements: next };
-                  });
-                }}
-                className="font-bold text-[13.5px] text-black mb-1.5 leading-snug tracking-wide cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
-                style={{ fontFamily: FONT_GARAMOND }}
-              />
-              <EditableAnnouncementBody
-                value={item.content}
-                onCommit={(val) =>
-                  updateBulletin((prev) => {
-                    const next = [...prev.announcements];
-                    next[idx] = { ...next[idx], content: val };
-                    return { ...prev, announcements: next };
-                  })
-                }
-                className="text-[12.2px] leading-[1.6] text-stone-900 whitespace-pre-line font-normal cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
-              />
-            </div>
-          ))}
+        {/* Announcements List - Auto-scales to largest readable font size within Page 2 */}
+        <div
+          ref={containerRef}
+          className="flex-1 min-h-0 overflow-hidden flex flex-col justify-start"
+        >
+          <div
+            ref={contentRef}
+            data-page2-announcements
+            onInput={fitAnnouncements}
+            className={isCompact ? 'space-y-1.5' : 'space-y-2.5'}
+            style={
+              {
+                '--ann-fs': `${fontSize.toFixed(1)}px`,
+                '--ann-title-fs': `${titleSize.toFixed(1)}px`,
+                '--ann-lh': String(lineHeight),
+              } as React.CSSProperties
+            }
+          >
+            {announcements.map((item, idx) => (
+              <div
+                key={item.id}
+                className={`border border-stone-300 rounded-xs bg-stone-50/70 shadow-xs ${
+                  isCompact ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                }`}
+              >
+                <EditableText
+                  as="h3"
+                  value={`❖ ${item.title}`}
+                  onCommit={(val) => {
+                    const cleaned = val.trim().replace(/^[❖\s]+/, '').trim();
+                    updateBulletin((prev) => {
+                      const next = [...prev.announcements];
+                      next[idx] = { ...next[idx], title: cleaned };
+                      return { ...prev, announcements: next };
+                    });
+                  }}
+                  className="font-bold text-black mb-1 leading-snug tracking-wide cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                  style={{
+                    fontFamily: FONT_GARAMOND,
+                    fontSize: 'var(--ann-title-fs)',
+                  }}
+                />
+                <EditableAnnouncementBody
+                  value={item.content}
+                  onCommit={(val) =>
+                    updateBulletin((prev) => {
+                      const next = [...prev.announcements];
+                      next[idx] = { ...next[idx], content: val };
+                      return { ...prev, announcements: next };
+                    })
+                  }
+                  className="text-stone-900 whitespace-pre-line font-normal cursor-text outline-none focus:ring-1 focus:ring-amber-800 rounded-xs"
+                  style={{
+                    fontSize: 'var(--ann-fs)',
+                    lineHeight: 'var(--ann-lh)',
+                  }}
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Bottom QR Code and Intention Note (Anchored cleanly at bottom) */}

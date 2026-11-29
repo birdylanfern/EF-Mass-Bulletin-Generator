@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { extractLinksFromPage } from './pdfExport';
+import {
+  assembleBookletPdf,
+  assembleEBulletinPdf,
+  CapturedBulletinPage,
+  extractLinksFromPage,
+} from './pdfExport';
 
 interface MockAnchorSpec {
   href: string;
@@ -108,5 +113,40 @@ describe('extractLinksFromPage', () => {
     const links = extractLinksFromPage(pageEl, 148, 210);
     expect(links).toHaveLength(1);
     expect(links[0].url).toBe('mailto:office@parish.sg');
+  });
+});
+
+describe('PDF page sizes', () => {
+  const samplePages: CapturedBulletinPage[] = [1, 2, 3, 4].map((pageNumber) => ({
+    pageNumber,
+    imgData: '',
+    links:
+      pageNumber === 2
+        ? [{ x: 10, y: 20, w: 30, h: 5, url: 'https://t.me/zackteo' }]
+        : [],
+  }));
+
+  it('assembleEBulletinPdf creates 4 A5 portrait pages (148mm × 210mm)', () => {
+    const pdf = assembleEBulletinPdf(samplePages);
+    expect(pdf.getNumberOfPages()).toBe(4);
+    for (let i = 1; i <= 4; i++) {
+      const size = pdf.getPageInfo(i).pageContext.mediaBox;
+      const widthMm = ((size.topRightX - size.bottomLeftX) * 25.4) / 72;
+      const heightMm = ((size.topRightY - size.bottomLeftY) * 25.4) / 72;
+      expect(widthMm).toBeCloseTo(148, 1);
+      expect(heightMm).toBeCloseTo(210, 1);
+    }
+  });
+
+  it('assembleBookletPdf creates 2 A4 landscape pages (297mm × 210mm)', () => {
+    const pdf = assembleBookletPdf(samplePages);
+    expect(pdf.getNumberOfPages()).toBe(2);
+    for (let i = 1; i <= 2; i++) {
+      const size = pdf.getPageInfo(i).pageContext.mediaBox;
+      const widthMm = ((size.topRightX - size.bottomLeftX) * 25.4) / 72;
+      const heightMm = ((size.topRightY - size.bottomLeftY) * 25.4) / 72;
+      expect(widthMm).toBeCloseTo(297, 1);
+      expect(heightMm).toBeCloseTo(210, 1);
+    }
   });
 });

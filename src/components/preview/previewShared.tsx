@@ -135,12 +135,14 @@ export interface EditableAnnouncementBodyProps {
   value: string;
   onCommit?: (newContent: string) => void;
   className?: string;
+  style?: React.CSSProperties;
 }
 
 export const EditableAnnouncementBody: React.FC<EditableAnnouncementBodyProps> = ({
   value,
   onCommit,
   className,
+  style,
 }) => {
   const ref = useRef<HTMLDivElement | null>(null);
   const timerRef = useRef<number | null>(null);
@@ -213,6 +215,7 @@ export const EditableAnnouncementBody: React.FC<EditableAnnouncementBodyProps> =
       }}
       onBlur={commitNow}
       className={className}
+      style={style}
     />
   );
 };

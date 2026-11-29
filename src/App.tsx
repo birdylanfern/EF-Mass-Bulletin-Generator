@@ -434,7 +434,7 @@ export default function App() {
           <div className="space-y-1.5 flex-1">
             <div className="flex items-center justify-between">
               <p className="font-bold text-sm text-stone-100">
-                {downloadSuccessType === 'booklet' ? 'A4 Print Booklet Ready!' : 'E-bulletin PDF Ready!'}
+                {downloadSuccessType === 'booklet' ? 'A4 Print Booklet Ready!' : 'A5 E-bulletin PDF Ready!'}
               </p>
               <button
                 onClick={() => setDownloadSuccess(false)}
