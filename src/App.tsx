@@ -53,6 +53,7 @@ export default function App() {
 
   const [viewMode, setViewMode] = useState<'split' | 'preview' | 'form'>('split');
   const [zoom, setZoom] = useState<number>(1.0);
+  const [bookletSafeMargins, setBookletSafeMargins] = useState<boolean>(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadType, setDownloadType] = useState<'ebulletin' | 'booklet' | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
@@ -61,6 +62,7 @@ export default function App() {
   const [downloadFilename, setDownloadFilename] = useState<string>('');
   const [downloadProgress, setDownloadProgress] = useState<string>('');
   const [downloadError, setDownloadError] = useState<string | null>(null);
+  const downloadToastTimerRef = useRef<number | null>(null);
 
   // Auto-save bulletin state (including edits and selected Sunday) to localStorage, debounced ~500 ms
   useEffect(() => {
@@ -162,7 +164,8 @@ export default function App() {
       setDownloadFilename(result.filename);
       setDownloadSuccessType('ebulletin');
       setDownloadSuccess(true);
-      setTimeout(() => setDownloadSuccess(false), 7000);
+      if (downloadToastTimerRef.current) window.clearTimeout(downloadToastTimerRef.current);
+      downloadToastTimerRef.current = window.setTimeout(() => setDownloadSuccess(false), 7000);
     } catch (err) {
       console.error('E-bulletin export failed:', err);
       const msg = err instanceof Error ? err.message : 'E-bulletin export encountered an issue.';
@@ -191,14 +194,20 @@ export default function App() {
 
     try {
       const filename = getBookletFilename(bulletin);
-      const result = await exportBookletToPdf('bulletin-document', filename, (p) => {
-        setDownloadProgress(`Page ${p.currentPage} of ${p.totalPages}...`);
-      });
+      const result = await exportBookletToPdf(
+        'bulletin-document',
+        filename,
+        (p) => {
+          setDownloadProgress(`Page ${p.currentPage} of ${p.totalPages}...`);
+        },
+        { safeMargins: bookletSafeMargins }
+      );
       setDownloadBlobUrl(result.blobUrl);
       setDownloadFilename(result.filename);
       setDownloadSuccessType('booklet');
       setDownloadSuccess(true);
-      setTimeout(() => setDownloadSuccess(false), 7000);
+      if (downloadToastTimerRef.current) window.clearTimeout(downloadToastTimerRef.current);
+      downloadToastTimerRef.current = window.setTimeout(() => setDownloadSuccess(false), 15000);
     } catch (err) {
       console.error('Booklet export failed:', err);
       const msg = err instanceof Error ? err.message : 'Booklet export encountered an issue.';
@@ -252,6 +261,8 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
         onDownloadEBulletin={handleDownloadEBulletin}
         onDownloadBooklet={handleDownloadBooklet}
+        bookletSafeMargins={bookletSafeMargins}
+        onBookletSafeMarginsChange={setBookletSafeMargins}
         isDownloading={isDownloading}
         downloadType={downloadType}
         downloadProgress={downloadProgress}
@@ -445,7 +456,7 @@ export default function App() {
             </div>
             <p className="text-stone-300 text-[11px] leading-relaxed">
               {downloadSuccessType === 'booklet'
-                ? 'Your 2-page A4 landscape booklet (Side 1: Pages 2 & 1, Side 2: Pages 3 & 4) is ready for double-sided printing and center folding.'
+                ? 'Print settings: Pages = All (2), Scaling = None / 100%, Two-sided = flip on SHORT edge. Do not use Booklet mode: pages are already arranged. Fold in half and staple at the fold.'
                 : 'Your 4-page A5 digital E-bulletin with clickable links is ready.'}
             </p>
             {downloadBlobUrl && (

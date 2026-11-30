@@ -2,6 +2,12 @@ import { jsPDF } from 'jspdf';
 import { toPng } from 'html-to-image';
 import { EMBEDDED_FONTS_CSS } from './bulletinFonts';
 
+export const SAFE_MARGIN_MM = 5;
+
+export interface BookletPdfOptions {
+  safeMargins?: boolean;
+}
+
 export interface PdfExportResult {
   blob: Blob;
   blobUrl: string;
@@ -293,10 +299,15 @@ export async function exportBulletinToPdf(
   };
 }
 
-export function assembleBookletPdf(pages: CapturedBulletinPage[]): jsPDF {
+export function assembleBookletPdf(
+  pages: CapturedBulletinPage[],
+  options: BookletPdfOptions = {}
+): jsPDF {
   if (pages.length < 4) {
     throw new Error('A 4-page bulletin is required to generate an A4 landscape booklet.');
   }
+
+  const { safeMargins = true } = options;
 
   // Create A4 Landscape jsPDF instance (297mm width × 210mm height)
   const pdf = new jsPDF({
@@ -306,9 +317,40 @@ export function assembleBookletPdf(pages: CapturedBulletinPage[]): jsPDF {
     compress: true,
   });
 
+  // Best-effort print defaults for double-sided short-edge booklet printing
+  pdf.viewerPreferences({
+    Duplex: 'DuplexFlipShortEdge',
+    PrintPageRange: [[1, 2]],
+    NumCopies: 1,
+    DisplayDocTitle: true,
+  });
+
+  const sheetWidth = 297;
   const pageHeight = 210;
   const halfWidth = 148.5; // Exact half of A4 width
-  const scaleX = halfWidth / 148; // Scale links from nominal 148mm to 148.5mm
+  const margin = safeMargins ? SAFE_MARGIN_MM : 0;
+  const s = (pageHeight - 2 * margin) / pageHeight;
+  const drawWidth = halfWidth * s;
+  const drawHeight = pageHeight * s;
+  const scaleX = (halfWidth / 148) * s; // Scale links from nominal 148mm to placed halfWidth * s
+  const scaleY = s;
+
+  const yOffset = margin;
+  const leftXOffset = margin;
+  const rightXOffset = sheetWidth - margin - (halfWidth * s);
+
+  const placeHalfPage = (page: CapturedBulletinPage, xOffset: number) => {
+    if (page.imgData) {
+      pdf.addImage(page.imgData, 'PNG', xOffset, yOffset, drawWidth, drawHeight, undefined, 'FAST');
+    }
+    for (const link of page.links) {
+      const linkX = xOffset + link.x * scaleX;
+      const linkY = yOffset + link.y * scaleY;
+      const linkW = link.w * scaleX;
+      const linkH = link.h * scaleY;
+      pdf.link(linkX, linkY + linkH, linkW, -linkH, { url: link.url });
+    }
+  };
 
   const p1 = pages[0]; // Front Cover
   const p2 = pages[1]; // Announcements
@@ -316,40 +358,15 @@ export function assembleBookletPdf(pages: CapturedBulletinPage[]): jsPDF {
   const p4 = pages[3]; // Meditations Part II
 
   // ================= SHEET 1: SIDE 1 (2 | 1) =================
-  // Left half: Page 2 [0 to 148.5mm]
-  // Right half: Page 1 [148.5 to 297mm]
-  if (p2.imgData) {
-    pdf.addImage(p2.imgData, 'PNG', 0, 0, halfWidth, pageHeight, undefined, 'FAST');
-  }
-  for (const link of p2.links) {
-    pdf.link(link.x * scaleX, link.y + link.h, link.w * scaleX, -link.h, { url: link.url });
-  }
-
-  if (p1.imgData) {
-    pdf.addImage(p1.imgData, 'PNG', halfWidth, 0, halfWidth, pageHeight, undefined, 'FAST');
-  }
-  for (const link of p1.links) {
-    pdf.link(halfWidth + (link.x * scaleX), link.y + link.h, link.w * scaleX, -link.h, { url: link.url });
-  }
+  // Left half: Page 2, Right half: Page 1
+  placeHalfPage(p2, leftXOffset);
+  placeHalfPage(p1, rightXOffset);
 
   // ================= SHEET 2: SIDE 2 (3 | 4) =================
-  // Left half: Page 3 [0 to 148.5mm]
-  // Right half: Page 4 [148.5 to 297mm]
+  // Left half: Page 3, Right half: Page 4
   pdf.addPage('a4', 'landscape');
-
-  if (p3.imgData) {
-    pdf.addImage(p3.imgData, 'PNG', 0, 0, halfWidth, pageHeight, undefined, 'FAST');
-  }
-  for (const link of p3.links) {
-    pdf.link(link.x * scaleX, link.y + link.h, link.w * scaleX, -link.h, { url: link.url });
-  }
-
-  if (p4.imgData) {
-    pdf.addImage(p4.imgData, 'PNG', halfWidth, 0, halfWidth, pageHeight, undefined, 'FAST');
-  }
-  for (const link of p4.links) {
-    pdf.link(halfWidth + (link.x * scaleX), link.y + link.h, link.w * scaleX, -link.h, { url: link.url });
-  }
+  placeHalfPage(p3, leftXOffset);
+  placeHalfPage(p4, rightXOffset);
 
   return pdf;
 }
@@ -364,7 +381,8 @@ export function assembleBookletPdf(pages: CapturedBulletinPage[]): jsPDF {
 export async function exportBookletToPdf(
   containerId: string,
   filename: string,
-  onProgress?: (progress: PdfExportProgress) => void
+  onProgress?: (progress: PdfExportProgress) => void,
+  options: BookletPdfOptions = {}
 ): Promise<PdfExportResult> {
   const pages = await captureBulletinPages(containerId, onProgress);
 
@@ -378,7 +396,7 @@ export async function exportBookletToPdf(
     statusText: 'Imposing pages into A4 landscape booklet format...',
   });
 
-  const pdf = assembleBookletPdf(pages);
+  const pdf = assembleBookletPdf(pages, options);
 
   const outputName = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
   const blob = pdf.output('blob');
